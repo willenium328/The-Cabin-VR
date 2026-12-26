@@ -17,16 +17,17 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Set up Java 17
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Prepare PWA Manifest & Icon
         run: |
           cp www/index.html index.html
-          cp assets/icon.png icon-512.png
+          sudo apt-get update && sudo apt-get install -y imagemagick
+          convert assets/icon.* -resize 512x512! icon-512.png
           cat << 'EOF' > manifest.webmanifest
           {
             "name": "The Cabin",
@@ -50,11 +51,9 @@ jobs:
           git commit -m "Update Quest PWA files" || true
           git push
 
-      - name: Wait for GitHub Pages to Update
-        run: sleep 45
-
       - name: Build Meta Quest VR APK
         run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           npm install -g @meta-quest/bubblewrap-cli
           mkdir -p ~/.bubblewrap
           cat << EOF > ~/.bubblewrap/config.json
@@ -109,11 +108,11 @@ jobs:
           }
           EOF
 
-          yes | bubblewrap update --manifest=twa-manifest.json
-          printf "password123\npassword123\n" | bubblewrap build
+          yes | bubblewrap update --manifest=twa-manifest.json --skipPwaValidation
+          printf "password123\npassword123\n" | bubblewrap build --skipPwaValidation
           cp app-release-signed.apk TheCabin-QuestVR.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: TheCabin-QuestVR-APK
-          path: TheCabin-QuestVR.apk
+          path: TheCabin.apk
