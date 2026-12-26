@@ -2,7 +2,6 @@ name: Build Quest APK
 on:
   push:
     branches: [main]
-    paths: [index.html, "assets/**", .github/workflows/build.yml]
   workflow_dispatch:
 permissions:
   contents: write
@@ -54,12 +53,13 @@ jobs:
           d.polygon([(100,250),(256,130),(412,250)], fill='#dfe8f5')
           d.rectangle([140,250,372,390], fill='#6b4a2b')
           d.rectangle([232,300,280,390], fill='#ffb040')
-          found = sorted(f for f in glob.glob('assets/*') if os.path.basename(f).lower().startswith('icon'))
+          found = sorted(f for f in glob.glob('**/assets/*', recursive=True) if not f.startswith('site/') and os.path.basename(f).lower().startswith('icon'))
           if found:
               im = Image.open(found[0]).convert('RGB').resize((512, 512))
           im.save('site/icon-512.png')
-          if os.path.isdir('assets'):
-              shutil.copytree('assets', 'site/assets', dirs_exist_ok=True)
+          for folder in ('assets', 'www/assets'):
+              if os.path.isdir(folder):
+                  shutil.copytree(folder, 'site/assets', dirs_exist_ok=True)
           icon = {"src": os.environ['BASE'] + "icon-512.png", "sizes": "512x512", "type": "image/png"}
           json.dump({"name": "The Cabin", "short_name": "The Cabin", "start_url": os.environ['BASE'], "scope": os.environ['BASE'],
               "display": "standalone", "background_color": "#0b1320", "theme_color": "#0b1320",
@@ -69,7 +69,12 @@ jobs:
               "target": {"namespace": "android_app", "package_name": os.environ['PKG'],
               "sha256_cert_fingerprints": [os.environ['SHA']]}}],
               open('site/.well-known/assetlinks.json', 'w'))
-          s = open('index.html', encoding='utf-8').read()
+          pages = [f for f in glob.glob('**/*', recursive=True) if os.path.isfile(f) and not f.startswith('site/')
+              and os.path.basename(f).lower().startswith('index') and '.htm' in f.lower()]
+          vr = [f for f in sorted(pages, key=len) if '<a-scene' in open(f, encoding='utf-8', errors='ignore').read()]
+          if not vr:
+              raise SystemExit('::error::No VR index.html found. HTML files seen: ' + str(pages))
+          s = open(vr[0], encoding='utf-8').read()
           s = s.replace('<head>', '<head>\n<link rel="manifest" href="manifest.webmanifest">', 1)
           open('site/index.html', 'w', encoding='utf-8').write(s)
           PY
