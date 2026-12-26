@@ -30,36 +30,7 @@ jobs:
           cp www/index.html app/src/main/assets/www/index.html
           convert assets/icon.* -resize 512x512! app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
-          P1="http://"
-          P2="https://android.com"
-          P3="/apk/res/android"
-          ANDROID_NS="${P1}${P2}${P3}"
-
-          cat << EOF > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="${ANDROID_NS}">
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-feature android:name="android.hardware.vr.headtracking" android:required="true" android:version="1" />
-              <application
-                  android:label="The Cabin"
-                  android:icon="@mipmap/ic_launcher"
-                  android:hardwareAccelerated="true">
-                  <meta-data android:name="com.oculus.intent.category.VR" android:value="vr_only" />
-                  <meta-data android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s" />
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:screenOrientation="landscape"
-                      android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                          <category android:name="com.oculus.intent.category.VR" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
+          echo "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPG1hbmlmZXN0IHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCI+CiAgICA8dXNlcy1wZXJtaXNzaW9uIGFuZHJvaWQ6bmFtZT0iYW5kcm9pZC5wZXJtaXNzaW9uLklOVEVSTkVUIiAvPgogICAgPHVzZXMtZmVhdHVyZSBhbmRyb2lkOm5hbWU9ImFuZHJvaWQuaGFyZHdhcmUudnIuaGVhZHRyYWNraW5nIiBhbmRyb2lkOnJlcXVpcmVkPSJ0cnVlIiBhbmRyb2lkOnZlcnNpb249IjEiIC8+CiAgICA8YXBwbGljYXRpb24KICAgICAgICBhbmRyb2lkOmxhYmVsPSJUaGUgQ2FiaW4iCiAgICAgICAgYW5kcm9pZDppY29uPSJAbWlwbWFwL2ljX2xhdW5jaGVyIgogICAgICAgIGFuZHJvaWQ6aGFyZHdhcmVBY2NlbGVyYXRlZD0idHJ1ZSI+CiAgICAgICAgPG1ldGEtZGF0YSBhbmRyb2lkOm5hbWU9ImNvbS5vY3VsdXMuaW50ZW50LmNhdGVnb3J5LlZSIiBhbmRyb2lkOnZhbHVlPSJ2cl9vbmx5IiAvPgogICAgICAgIDxtZXRhLWRhdGEgYW5kcm9pZDpuYW1lPSJjb20ub2N1bHVzLnN1cHBvcnRlZERldmljZXMiIGFuZHJvaWQ6dmFsdWU9InF1ZXN0MnxxdWVzdHByb3xxdWVzdDN8cXVlc3QzcyIgLz4KICAgICAgICA8YWN0aXZpdHkKICAgICAgICAgICAgYW5kcm9pZDpuYW1lPSIuTWFpbkFjdGl2aXR5IgogICAgICAgICAgICBhbmRyb2lkOmV4cG9ydGVkPSJ0cnVlIgogICAgICAgICAgICBhbmRyb2lkOnNjcmVlbk9yaWVudGF0aW9uPSJsYW5kc2NhcGUiCiAgICAgICAgICAgIGFuZHJvaWQ6dGhlbWU9IkBhbmRyb2lkOnN0eWxlL1RoZW1lLkJsYWNrLk5vVGl0bGVCYXIuRnVsbHNjcmVlbiI+CiAgICAgICAgICAgIDxpbnRlbnQtZmlsdGVyPgogICAgICAgICAgICAgICAgPGFjdGlvbiBhbmRyb2lkOm5hbWU9ImFuZHJvaWQuaW50ZW50LmFjdGlvbi5NQUlOIiAvPgogICAgICAgICAgICAgICAgPGNhdGVnb3J5IGFuZHJvaWQ6bmFtZT0iYW5kcm9pZC5pbnRlbnQuY2F0ZWdvcnkuTEFVTkNIRVIiIC8+CiAgICAgICAgICAgICAgICA8Y2F0ZWdvcnkgYW5kcm9pZDpuYW1lPSJjb20ub2N1bHVzLmludGVudC5jYXRlZ29yeS5WUiIgLz4KICAgICAgICAgICAgPC9pbnRlbnQtZmlsdGVyPgogICAgICAgIDwvYWN0aXZpdHk+CiAgICA8L2FwcGxpY2F0aW9uPgo8L21hbmlmZXN0Pgo=" | base64 -d > app/src/main/AndroidManifest.xml
 
           cat << 'EOF' > app/src/main/java/com/willenium328/thecabin/MainActivity.java
           package com.willenium328.thecabin;
