@@ -76,6 +76,9 @@ jobs:
               raise SystemExit('::error::No VR index.html found. HTML files seen: ' + str(pages))
           s = open(vr[0], encoding='utf-8').read()
           s = s.replace('<head>', '<head>\n<link rel="manifest" href="manifest.webmanifest">', 1)
+          auto = "<script>if('getDigitalGoodsService' in window)addEventListener('load',function(){setTimeout(function(){var b=document.getElementById('evr');b&&b.click()},1500)})</script>"
+          i = s.rindex('</body>')
+          s = s[:i] + auto + s[i:]
           open('site/index.html', 'w', encoding='utf-8').write(s)
           PY
           touch site/.nojekyll
@@ -127,7 +130,7 @@ jobs:
             "appVersionName": "$GITHUB_RUN_NUMBER", "appVersionCode": $GITHUB_RUN_NUMBER,
             "splashScreenFadeOutDuration": 300, "enableNotifications": false, "shortcuts": [],
             "fallbackType": "customtabs", "features": {}, "minSdkVersion": 23,
-            "isMetaQuest": true, "horizonOSAppMode": "2D"
+            "isMetaQuest": true, "horizonOSAppMode": "immersive"
           }
           JSON
           bubblewrap update --skipVersionUpgrade
