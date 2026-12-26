@@ -30,9 +30,10 @@ jobs:
           cp www/index.html app/src/main/assets/www/index.html
           convert assets/icon.* -resize 512x512! app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
-          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          ANDROID_NS="http://android.com"
+          cat << EOF > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://android.com">
+          <manifest xmlns:android="${ANDROID_NS}">
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-feature android:name="android.hardware.vr.headtracking" android:required="true" android:version="1" />
               <application
