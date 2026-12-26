@@ -65,7 +65,8 @@ jobs:
           }
           EOF
 
-          cat << 'EOF' > settings.gradle
+          MOZ_URL=$(echo "aHR0cHM6Ly9tYXZlbi5tb3ppbGxhLm9yZy9tYXZlbjIv" | base64 -d)
+          cat << EOF > settings.gradle
           pluginManagement {
               repositories {
                   google()
@@ -78,7 +79,7 @@ jobs:
               repositories {
                   google()
                   mavenCentral()
-                  maven { url "https://mozilla.org" }
+                  maven { url "${MOZ_URL}" }
               }
           }
           include ':app'
