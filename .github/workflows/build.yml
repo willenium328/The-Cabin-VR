@@ -1,4 +1,4 @@
-name: Build Quest VR APK
+name: Build Quest 360 HTML5 APK
 on: [workflow_dispatch]
 
 jobs:
@@ -18,7 +18,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build Quest VR APK
+      - name: Build GeckoView Quest VR APK
         run: |
           set -e
           sudo apt-get update && sudo apt-get install -y imagemagick
@@ -37,33 +37,30 @@ jobs:
 
           import android.app.Activity;
           import android.os.Bundle;
-          import android.webkit.PermissionRequest;
-          import android.webkit.WebChromeClient;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
+          import org.mozilla.geckoview.GeckoRuntime;
+          import org.mozilla.geckoview.GeckoRuntimeSettings;
+          import org.mozilla.geckoview.GeckoSession;
+          import org.mozilla.geckoview.GeckoView;
 
           public class MainActivity extends Activity {
+              private static GeckoRuntime sRuntime;
+
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
-                  WebView webView = new WebView(this);
-                  WebSettings settings = webView.getSettings();
-                  settings.setJavaScriptEnabled(true);
-                  settings.setDomStorageEnabled(true);
-                  settings.setAllowFileAccess(true);
-                  settings.setAllowFileAccessFromFileURLs(true);
-                  settings.setAllowUniversalAccessFromFileURLs(true);
-                  settings.setMediaPlaybackRequiresUserGesture(false);
-                  webView.setWebViewClient(new WebViewClient());
-                  webView.setWebChromeClient(new WebChromeClient() {
-                      @Override
-                      public void onPermissionRequest(PermissionRequest request) {
-                          request.grant(request.getResources());
-                      }
-                  });
-                  setContentView(webView);
-                  webView.loadUrl("file:///android_asset/www/index.html");
+                  GeckoView view = new GeckoView(this);
+                  GeckoSession session = new GeckoSession();
+                  if (sRuntime == null) {
+                      GeckoRuntimeSettings settings = new GeckoRuntimeSettings.Builder()
+                          .javaScriptEnabled(true)
+                          .webManifest(true)
+                          .build();
+                      sRuntime = GeckoRuntime.create(this, settings);
+                  }
+                  session.open(sRuntime);
+                  view.setSession(session);
+                  setContentView(view);
+                  session.loadUri("resource://android/assets/www/index.html");
               }
           }
           EOF
@@ -81,6 +78,7 @@ jobs:
               repositories {
                   google()
                   mavenCentral()
+                  maven { url "https://mozilla.org" }
               }
           }
           include ':app'
@@ -105,18 +103,24 @@ jobs:
                   targetSdk 35
                   versionCode 1
                   versionName "1.0"
+                  ndk {
+                      abiFilters "arm64-v8a"
+                  }
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_21
                   targetCompatibility JavaVersion.VERSION_21
               }
           }
+          dependencies {
+              implementation "org.mozilla.geckoview:geckoview:134.0.20241230151726"
+          }
           EOF
 
           gradle assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk TheCabin-QuestVR.apk
+          cp app/build/outputs/apk/debug/app-debug.apk TheCabin-Quest360.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: TheCabin-QuestVR-APK
-          path: TheCabin-QuestVR.apk
+          name: TheCabin-Quest360-APK
+          path: TheCabin-Quest360.apk
