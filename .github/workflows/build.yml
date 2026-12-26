@@ -1,21 +1,11 @@
 name: Build Quest VR APK
 on: [workflow_dispatch]
 
-permissions:
-  contents: write
-  pages: write
-  id-token: write
-
 jobs:
   build-quest-apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -23,96 +13,130 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Prepare PWA Manifest & Icon
+      - name: Build Quest VR APK
         run: |
-          cp www/index.html index.html
+          set -e
           sudo apt-get update && sudo apt-get install -y imagemagick
-          convert assets/icon.* -resize 512x512! icon-512.png
-          cat << 'EOF' > manifest.webmanifest
-          {
-            "name": "The Cabin",
-            "short_name": "The Cabin",
-            "start_url": "./index.html",
-            "display": "fullscreen",
-            "orientation": "landscape",
-            "icons": [
-              {
-                "src": "./icon-512.png",
-                "sizes": "512x512",
-                "type": "image/png",
-                "purpose": "any maskable"
+
+          mkdir -p app/src/main/assets/www
+          mkdir -p app/src/main/java/com/willenium328/thecabin
+          mkdir -p app/src/main/res/mipmap-xxxhdpi
+
+          cp www/index.html app/src/main/assets/www/index.html
+          convert assets/icon.* -resize 512x512! app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://android.com">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-feature android:name="android.hardware.vr.headtracking" android:required="true" android:version="1" />
+              <application
+                  android:label="The Cabin"
+                  android:icon="@mipmap/ic_launcher"
+                  android:hardwareAccelerated="true">
+                  <meta-data android:name="com.oculus.intent.category.VR" android:value="vr_only" />
+                  <meta-data android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s" />
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:screenOrientation="landscape"
+                      android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                          <category android:name="com.oculus.intent.category.VR" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/willenium328/thecabin/MainActivity.java
+          package com.willenium328.thecabin;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.PermissionRequest;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          public class MainActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  WebView webView = new WebView(this);
+                  WebSettings settings = webView.getSettings();
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+                  settings.setAllowFileAccess(true);
+                  settings.setAllowFileAccessFromFileURLs(true);
+                  settings.setAllowUniversalAccessFromFileURLs(true);
+                  settings.setMediaPlaybackRequiresUserGesture(false);
+                  webView.setWebViewClient(new WebViewClient());
+                  webView.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public void onPermissionRequest(PermissionRequest request) {
+                          request.grant(request.getResources());
+                      }
+                  });
+                  setContentView(webView);
+                  webView.loadUrl("file:///android_asset/www/index.html");
               }
-            ]
-          }
-          EOF
-          git config user.name "github-actions"
-          git config user.email "actions@github.com"
-          git add index.html icon-512.png manifest.webmanifest
-          git commit -m "Update Quest PWA files" || true
-          git push
-
-      - name: Build Meta Quest VR APK
-        run: |
-          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          npm install -g @meta-quest/bubblewrap-cli
-          mkdir -p ~/.bubblewrap
-          cat << EOF > ~/.bubblewrap/config.json
-          {
-            "jdkPath": "${JAVA_HOME}",
-            "androidSdkPath": "${ANDROID_HOME}"
           }
           EOF
 
-          REPO_NAME="${GITHUB_REPOSITORY#*/}"
-          USER_NAME="${GITHUB_REPOSITORY_OWNER}"
-          SITE_URL="https://${USER_NAME,,}.github.io/${REPO_NAME}"
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          include ':app'
+          EOF
 
-          keytool -genkeypair -v -keystore quest.keystore -alias questkey \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass password123 -keypass password123 \
-            -dname "CN=QuestDev, OU=Dev, O=Dev, L=City, S=State, C=US"
-
-          cat << EOF > twa-manifest.json
-          {
-            "packageId": "com.willenium328.thecabin",
-            "host": "${USER_NAME,,}.github.io",
-            "name": "The Cabin",
-            "launcherName": "The Cabin",
-            "display": "fullscreen",
-            "themeColor": "#000000",
-            "navigationColor": "#000000",
-            "backgroundColor": "#000000",
-            "enableNotifications": false,
-            "startUrl": "/${REPO_NAME}/index.html",
-            "iconUrl": "${SITE_URL}/icon-512.png",
-            "maskableIconUrl": "${SITE_URL}/icon-512.png",
-            "splashScreenFadeOutDuration": 0,
-            "signingKey": {
-              "path": "./quest.keystore",
-              "alias": "questkey"
-            },
-            "appVersionName": "1.0.0",
-            "appVersionCode": 1,
-            "shortcuts": [],
-            "generatorApp": "bubblewrap-cli",
-            "webManifestUrl": "${SITE_URL}/manifest.webmanifest",
-            "fallbackType": "customtabs",
-            "features": {},
-            "alphaDependencies": {
-              "enabled": false
-            },
-            "enableSiteSettingsShortcut": false,
-            "isChromeOSOnly": false,
-            "horizonOSAppMode": "immersive",
-            "orientation": "landscape"
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.7.0' apply false
           }
           EOF
 
-          yes | bubblewrap update --manifest=twa-manifest.json --skipPwaValidation
-          printf "password123\npassword123\n" | bubblewrap build --skipPwaValidation
-          cp app-release-signed.apk TheCabin-QuestVR.apk
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.willenium328.thecabin'
+              compileSdk 35
+              defaultConfig {
+                  applicationId "com.willenium328.thecabin"
+                  minSdk 29
+                  targetSdk 35
+                  versionCode 1
+                  versionName "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_21
+                  targetCompatibility JavaVersion.VERSION_21
+              }
+          }
+          EOF
+
+          gradle wrapper --gradle-version 8.9
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk TheCabin-QuestVR.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: TheCabin-QuestVR-APK
-          path: TheCabin.apk
+          path: TheCabin-QuestVR.apk
