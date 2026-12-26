@@ -2904,7 +2904,7 @@ function trigger(h){
   if(Q&&Q.mash)mashTap();else if(Q&&Q.state==="p")qres(true);else if(vis($("mash")))press($("mashbtn"));else if(curT&&!locked&&["hop","camp","fireplace"].indexOf(curT.id)<0)useT(curT);
 }
 ["hl","hr"].forEach(function(id){$(id).addEventListener("triggerdown",function(){trigger($(id))})});
-var was={},slot=0,held={},bothWas=false;
+var was={},slot=0,trigDown={},bothWas=false;
 function handHop(){
   if(!playing||ended||locked||hopS||swim)return;
   C.updateMatrixWorld(true);
@@ -2932,9 +2932,9 @@ function pads(){
       if(b(4))startJump();if(b(5)&&held()==="beans")press($("throwb"));
     }
     if(b(1)&&curT&&curT.alt&&!locked)useT(curT.alt);
-    held[h]=!!(p.buttons[0]&&p.buttons[0].pressed);
+    trigDown[h]=!!(p.buttons[0]&&p.buttons[0].pressed);
   });
-  var both=!!(held.left&&held.right);if(both&&!bothWas)handHop();bothWas=both;
+  var both=!!(trigDown.left&&trigDown.right);if(both&&!bothWas)handHop();bothWas=both;
 }
 A.addEventListener("enter-vr",function(){XR=true;document.body.classList.add("vrui");hy0=0;menuWas=null;$("evr").style.display="none"});
 A.addEventListener("exit-vr",function(){XR=false;document.body.classList.remove("vrui");$("evr").style.display=""});
@@ -3025,7 +3025,8 @@ function vrMotion(now){
   if(near&&!fireOn&&!locked){var t=TG.filter(function(q){return q.id===near&&q.w()})[0];if(t)useT(t)}
   fireOn=!!near;
 }
-AFRAME.registerComponent("cabin-loop",{tick:function(){vrFrame()}});A.setAttribute("cabin-loop","");
+AFRAME.registerComponent("cabin-loop",{tick:function(){try{vrFrame()}catch(e){ /* show the error instead of freezing on the loading screen */
+  try{var c=$("cap");c.textContent="GAME ERROR: "+e.message;c.style.opacity=1;if(XR&&performance.now()>uiT){uiT=performance.now()+300;drawUI()}}catch(x){}}}});A.setAttribute("cabin-loop","");
 inv();bars();
 };
 (function(){var a=document.getElementById("vr");function go(){window.bootGame()}if(a.hasLoaded&&a.renderer)go();else a.addEventListener("loaded",go)})();
