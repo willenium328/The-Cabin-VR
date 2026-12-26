@@ -1007,10 +1007,10 @@ function beginHop(x1,z1,hx,hz,top,dur){
   tone(520,300,.14,.14,"square");noise(.1,1400,.12); /* slap as your hands plant */
 }
 function startHop(g){beginHop(pos.x,g.z+g.sg*.85,pos.x,g.z,.83,1.1)}
-function autoHop(dx,dz){ /* sprinting into something low: go over it if there's room to land */
-  var i,b,d,x,z,q,c,hx=pos.x+dx*.55,hz=pos.z+dz*.55;
+function autoHop(dx,dz,at){ /* sprinting into something low: go over it if there's room to land */
+  var i,b,d,x,z,q,c,hx=at?at.x:pos.x+dx*.55,hz=at?at.z:pos.z+dz*.55,pad=at?.25:.1;
   for(i=0;i<COL.length;i++){
-    b=COL[i];if(!b[4]||hx<b[0]-.1||hx>b[2]+.1||hz<b[1]-.1||hz>b[3]+.1)continue;
+    b=COL[i];if(!b[4]||hx<b[0]-pad||hx>b[2]+pad||hz<b[1]-pad||hz>b[3]+pad)continue;
     for(d=.6;d<=3.2;d+=.1){
       x=pos.x+dx*d;z=pos.z+dz*d;
       if(x>b[0]-.42&&x<b[2]+.42&&z>b[1]-.42&&z<b[3]+.42)continue;
@@ -1952,11 +1952,12 @@ snH.position.set(.26,-.3,-.5);snH.visible=false;VM.add(snH);
 var sbHeld=snowModel(snH);sbHeld.rotation.set(.3,.6,0);bx(.12,.1,.13,glvM,0,-.08,.03,snH);
 function myPeer(){var r=ranked(),i;for(i=0;i<r.length;i++)if(r[i].isMe)return r[i].peer;return ""}
 function spawnSB(x,y,z,vx,vy,vz,mine){var m=new T.Mesh(sbGeo,sbMat);m.position.set(x,y,z);S.add(m);SBL.push({m:m,vx:vx,vy:vy,vz:vz,l:4,mine:mine,dead:false})}
-function throwSnow(){
+function throwSnow(sw){
   if(held()!=="snow"||thrT>0||locked||ended||dying||edgeS||!playing||fading||holding)return;
   var d=new T.Vector3(),rx,rz,l,x,y,z,vx,vy,vz;(XR?R.xr.getCamera(C):C).getWorldDirection(d);
   l=Math.hypot(d.x,d.z)||1;rx=-d.z/l;rz=d.x/l;
   x=C.position.x+d.x*.5+rx*.2;y=C.position.y+d.y*.5-.12;z=C.position.z+d.z*.5+rz*.2;
+  if(sw){d=sw.d;x=sw.p.x;y=sw.p.y;z=sw.p.z}
   vx=d.x*15;vy=d.y*15+2.6;vz=d.z*15;
   snowballs--;takeHeld();inv();thrT=.45;snA=1;
   spawnSB(x,y,z,vx,vy,vz,true);
@@ -2611,7 +2612,7 @@ function loop(now){
     if(swim){swimY=clamp(swimY+Math.sin(pitch)*fw*spd*dt*1.3,-2.6,.38)}
     if(mag>.5){runV.x=(-Math.sin(yaw)*fw+Math.cos(yaw)*rt)*spd;runV.z=(-Math.cos(yaw)*fw-Math.sin(yaw)*rt)*spd;runV.t=performance.now()}
     if(sprint&&mag>.5&&!swim)bashDoor(-Math.cos(yaw)*fw-Math.sin(yaw)*rt);
-    if(sprint&&mag>.5&&!holding&&!swim)autoHop(-Math.sin(yaw)*fw+Math.cos(yaw)*rt,-Math.cos(yaw)*fw-Math.sin(yaw)*rt);
+    if(!XR&&sprint&&mag>.5&&!holding&&!swim)autoHop(-Math.sin(yaw)*fw+Math.cos(yaw)*rt,-Math.cos(yaw)*fw-Math.sin(yaw)*rt);
     col(pos);var rr=Math.hypot(pos.x,pos.z-3);if(rr>WR){pos.x*=WR/rr;pos.z=3+(pos.z-3)*WR/rr;startEdge()}
     bobT+=dt*9*(sprint&&!swim?1.45:1)*mag;stepT+=dt*mag*2.6*(sprint&&!swim?1.45:1);if(stepT>1){stepT=0;if(swim)swimSound();else footstep(inside)}
   }else mag=0;
@@ -2889,7 +2890,7 @@ function drawUI(){
     if(menuWas!==ov){menuWas=ov;var a=XR?CAMO.rotation.y:0,o=MENU.el.object3D;o.position.set(-Math.sin(a)*1.6,0,-Math.cos(a)*1.6);o.rotation.set(0,a,0)}
   }
   size(HUD,innerWidth,innerHeight);HUD.x=HUD.y=0;HUD.hit=[];HUD.m.visible=true;
-  (ov?["achToast"]:["bars","obj","mpinfo","cap","item","nav","fuel","beans","rog","slots","act","act2","q","trapui","mash","chpull","edgeTxt","achToast"]).forEach(function(id){var e=$(id);if(e&&vis(e))paint(HUD,e)});
+  (ov?["achToast"]:["bars","obj","mpinfo","cap","item","nav","fuel","beans","rog","act","act2","q","trapui","mash","chpull","edgeTxt","achToast"]).forEach(function(id){var e=$(id);if(e&&vis(e))paint(HUD,e)});
   HUD.m.material.map.needsUpdate=true;HUD.m.scale.set(1.9,1.9*innerHeight/innerWidth,1);
 }
 function press(e){e.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,pointerId:1}));e.dispatchEvent(new PointerEvent("pointerup",{bubbles:true,pointerId:1}))}
@@ -2900,10 +2901,24 @@ function trigger(h){
     if(t.k){if(t.k==="✓")kbFor=null;else{kbFor.value=t.k==="⌫"?kbFor.value.slice(0,-1):(kbFor.value+t.k).slice(0,kbFor.maxLength>0?kbFor.maxLength:16);kbFor.dispatchEvent(new Event("input",{bubbles:true}));kbFor.dispatchEvent(new Event("change",{bubbles:true}))}}
     else if(t.e.tagName==="INPUT")kbFor=t.e;else{press(t.e);t.e.click()}
     uiT=0;return}
-  if(Q&&Q.mash)mashTap();else if(Q&&Q.state==="p")qres(true);else if(vis($("mash")))press($("mashbtn"));else if(curT&&!locked)useT(curT);
+  if(Q&&Q.mash)mashTap();else if(Q&&Q.state==="p")qres(true);else if(vis($("mash")))press($("mashbtn"));else if(curT&&!locked&&["hop","camp","fireplace"].indexOf(curT.id)<0)useT(curT);
 }
 ["hl","hr"].forEach(function(id){$(id).addEventListener("triggerdown",function(){trigger($(id))})});
-var was={},slot=0;
+var was={},slot=0,held={},bothWas=false;
+function handHop(){
+  if(!playing||ended||locked||hopS||swim)return;
+  C.updateMatrixWorld(true);
+  var a=$("hl").object3D.getWorldPosition(new T.Vector3()),b=$("hr").object3D.getWorldPosition(new T.Vector3()),m=a.clone().add(b).multiplyScalar(.5);
+  function level(top){return Math.abs(a.y-gy-top)<.45&&Math.abs(b.y-gy-top)<.45}
+  var done=false;
+  [RDZ-4.6,RDZ+4.6].forEach(function(z,i){
+    if(!done&&Math.abs(a.z-z)<.35&&Math.abs(b.z-z)<.35&&Math.abs(m.x)<=150&&!(i===0&&Math.abs(m.x)<2.6)&&level(.83)){startHop({z:z,sg:z>pos.z?1:-1});done=true}
+  });
+  if(done)return;
+  var on=COL.some(function(c){return c[4]&&[a,b].every(function(p){return p.x>c[0]-.25&&p.x<c[2]+.25&&p.z>c[1]-.25&&p.z<c[3]+.25})&&level(c[4])});
+  var dx=m.x-pos.x,dz=m.z-pos.z,d=Math.hypot(dx,dz);
+  if(on&&d>.05)autoHop(dx/d,dz/d,m);
+}
 function pads(){
   var ss=R.xr.getSession();if(!ss)return;mv.x=mv.y=0;
   ss.inputSources.forEach(function(src){
@@ -2914,10 +2929,12 @@ function pads(){
       if(b(4)){var w=$("watchb");if(w)press(w)}
       if(b(5)){var sl=document.querySelectorAll("#slots>*");if(sl.length)press(sl[slot++%sl.length])}
     }else{if(hit("turn",Math.abs(ax)>.7))yaw-=Math.sign(ax)*Math.PI/6;if(hit("up",ay<-.7)&&vis($("chpull")))chPull();
-      if(b(4))startJump();if(b(5))press($("throwb"));
+      if(b(4))startJump();if(b(5)&&held()==="beans")press($("throwb"));
     }
     if(b(1)&&curT&&curT.alt&&!locked)useT(curT.alt);
+    held[h]=!!(p.buttons[0]&&p.buttons[0].pressed);
   });
+  var both=!!(held.left&&held.right);if(both&&!bothWas)handHop();bothWas=both;
 }
 A.addEventListener("enter-vr",function(){XR=true;document.body.classList.add("vrui");hy0=0;menuWas=null;$("evr").style.display="none"});
 A.addEventListener("exit-vr",function(){XR=false;document.body.classList.remove("vrui");$("evr").style.display=""});
@@ -2934,11 +2951,79 @@ function vrFrame(){
   if(XR){CAMO.rotation.reorder("YXZ");hy=CAMO.rotation.y;yaw+=Math.atan2(Math.sin(hy-hy0),Math.cos(hy-hy0));hy0=hy;pitch=clamp(CAMO.rotation.x,-1.3,1.3);pads()}
   loop(now);
   if(XR){if(playing||ended)C.rotation.set(0,yaw-hy,0);else{C.rotation.reorder("YXZ");C.rotation.set(0,C.rotation.y,0)}}
+  vrBody(now);vrMotion(now);
   VM.position.copy(CAMO.position);VM.quaternion.copy(CAMO.quaternion);
   black.position.copy(CAMO.position);var f=$("fade");black.material.opacity=XR&&f&&vis(f)?+getComputedStyle(f).opacity:0;
   var o=HUD.el.object3D;o.quaternion.copy(CAMO.quaternion);o.position.set(0,0,-1.5).applyQuaternion(o.quaternion).add(CAMO.position);
   if(now>uiT){uiT=now+120;if(XR)drawUI();else MENU.m.visible=HUD.m.visible=false}
   var it=XR&&(aimed($("hr"))||aimed($("hl")));dot.visible=!!it;if(it)dot.position.copy(it.point);
+}
+/* arms that follow the controllers, stats watch on the right arm */
+var v_vrH=["hl","hr"].map(function(id,i){var h=mkHand();h.rotation.x=-.67;h.scale.set(i?-.8:.8,.8,.7);h.visible=false;$(id).object3D.add(h);return h});
+var v_wTex=new T.CanvasTexture(wg.canvas);v_wTex.minFilter=T.LinearFilter;
+var v_wrist=new T.Group();v_wrist.rotation.x=-.67;v_wrist.visible=false;$("hr").object3D.add(v_wrist);
+var v_face=new T.Mesh(new T.PlaneGeometry(.18,.06),new T.MeshBasicMaterial({map:v_wTex,fog:false,side:T.DoubleSide}));v_face.rotation.set(-Math.PI/2,-Math.PI/2,0,"YXZ");v_face.position.set(0,.075,.17);v_wrist.add(v_face);
+var v_wT=0,v_hw=new T.Vector3();
+function vrBody(now){
+  var inGame=XR&&playing&&!ended,busy=holding||!!ca||!!hopS;
+  vrItems(inGame);
+  v_vrH.forEach(function(h){h.visible=inGame&&!busy});v_wrist.visible=inGame;
+  ["hl","hr"].forEach(function(id){var m=$(id).getObject3D("mesh");if(m)m.visible=!inGame});
+  if(!XR)return;
+  watG.visible=false;
+  if(AV.visible){
+    C.updateMatrixWorld(true);CAMO.getWorldPosition(v_hw);
+    bodyYaw=yaw;AV.position.x=v_hw.x+Math.sin(yaw)*.3;AV.position.z=v_hw.z+Math.cos(yaw)*.3;AV.rotation.y=yaw+Math.PI;
+    if(avA[0])avA[0].visible=false;if(avA[1])avA[1].visible=false;
+  }else{if(avA[0])avA[0].visible=true;if(avA[1])avA[1].visible=true}
+  if(inGame&&now>v_wT){v_wT=now+200;drawStats();v_wTex.needsUpdate=true;drawInv()}
+}
+/* left-arm inventory (touch with right hand); logs in left hand, items in right */
+var invC=document.createElement("canvas");invC.width=192;invC.height=64;
+var invT=new T.CanvasTexture(invC);invT.minFilter=T.LinearFilter;
+var invArm=new T.Group();invArm.rotation.x=-.67;invArm.visible=false;$("hl").object3D.add(invArm);
+var invF=new T.Mesh(new T.PlaneGeometry(.21,.07),new T.MeshBasicMaterial({map:invT,transparent:true,fog:false,side:T.DoubleSide}));invF.rotation.set(-Math.PI/2,Math.PI/2,0,"YXZ");invF.position.set(0,.075,.16);invArm.add(invF);
+var touching=-1;
+function drawInv(){
+  var g=invC.getContext("2d");g.clearRect(0,0,192,64);
+  for(var i=0;i<3;i++){g.fillStyle="rgba(10,12,18,.85)";g.fillRect(i*64+2,2,60,60);var d=(slotEls||[])[i];if(d&&ITEMS[i]&&d.firstChild)g.drawImage(d.firstChild,i*64+6,6,52,52);g.lineWidth=4;g.strokeStyle=i===eqI?"#ffd070":"#777";g.strokeRect(i*64+3,3,58,58)}
+  invT.needsUpdate=true;
+}
+function put(o,par){if(o&&o.parent!==par)par.add(o)}
+function vrItems(inGame){
+  invArm.visible=inGame;
+  var L=inGame?$("hl").object3D:null,R2=inGame?$("hr").object3D:null;
+  put(heldLog,L||C);put(snH,R2||VM);put(canH,R2&&!eatB?R2:VM);put(toolG,R2||VM);
+  if(!inGame){heldLog.position.set(-.3,-.32,-.5);heldLog.rotation.set(0,.5,0);return}
+  heldLog.position.set(0,0,-.08);heldLog.rotation.set(0,1.4,0);
+  snH.position.set(0,-.02,-.07);if(!eatB)canH.position.set(0,-.02,-.07);
+  toolG.position.set(0,-.05,-.04);toolG.rotation.set(-.9+Math.min(0,toolG.rotation.x)*.5,0,0);
+  if(armR)armR.visible=false;if(armL)armL.visible=false;if(hArm)hArm.visible=false;
+  C.updateMatrixWorld(true);
+  var tip=R2.localToWorld(new T.Vector3(0,-.06,-.09)),hit=-1;
+  for(var i=0;i<3;i++)if(ITEMS[i]&&tip.distanceTo(invF.localToWorld(new T.Vector3((i-1)*.07,0,0)))<.06)hit=i;
+  if(hit>=0&&hit!==touching&&slotEls[hit]){press(slotEls[hit]);slotEls[hit].click();drawInv()}
+  touching=hit;
+}
+/* real throwing motion, and logs go in when they touch the fire */
+var swYaw=0,swPrev=null,swT=0,swBack=0,fireOn=false;
+function vrMotion(now){
+  if(!XR||!playing||ended){swPrev=null;return}
+  var dt=Math.min(.1,(now-swT)/1000);swT=now;
+  C.updateMatrixWorld(true);
+  var hp=$("hr").object3D.getWorldPosition(new T.Vector3()),rel=hp.clone().sub(C.position),f=R.xr.getCamera(C).getWorldDirection(new T.Vector3());
+  if(Math.abs(C.rotation.y-swYaw)>.2)swPrev=null; /* snap turn is not a throw */
+  swYaw=C.rotation.y;
+  if(swPrev&&dt>0&&held()==="snow"&&!locked){
+    var v=rel.clone().sub(swPrev).divideScalar(dt),fw=(v.x*f.x+v.z*f.z)/(Math.hypot(f.x,f.z)||1);
+    if(fw<-.5)swBack=now;
+    if(fw>1.8&&now-swBack<600){swBack=0;throwSnow({d:v.normalize().multiplyScalar(.4).addScaledVector(f,.6).normalize(),p:hp})}
+  }
+  swPrev=rel;
+  var lp=$("hl").object3D.getWorldPosition(new T.Vector3()),near=null;
+  if(carry>0)[["camp",CAMPA],["fireplace",FIREA]].forEach(function(a){if(Math.hypot(lp.x-a[1].x,lp.z-a[1].z)<.55&&Math.abs(lp.y-a[1].y)<.8)near=a[0]});
+  if(near&&!fireOn&&!locked){var t=TG.filter(function(q){return q.id===near&&q.w()})[0];if(t)useT(t)}
+  fireOn=!!near;
 }
 AFRAME.registerComponent("cabin-loop",{tick:function(){vrFrame()}});A.setAttribute("cabin-loop","");
 inv();bars();
