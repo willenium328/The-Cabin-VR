@@ -1,104 +1,130 @@
-name: Build Official Meta Quest VR APK
-on: [workflow_dispatch]
-
+name: Build Quest APK
+on:
+  push:
+    branches: [main]
+    paths: [index.html, "assets/**", .github/workflows/build.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: quest-apk
+env:
+  PW: cabin-sideload-key   # signing is automatic, nothing to set up
 jobs:
-  build-quest-apk:
+  site:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    outputs:
+      host: ${{ steps.v.outputs.host }}
+      pkg: ${{ steps.v.outputs.pkg }}
+      base: ${{ steps.v.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "host=$owner.github.io" >> $GITHUB_OUTPUT
+          echo "base=/${GITHUB_REPOSITORY#*/}/" >> $GITHUB_OUTPUT
+          echo "pkg=io.github.u${owner//[^a-z0-9]/}.thecabin" >> $GITHUB_OUTPUT
+      - name: Create signing key on first run
+        run: |
+          if [ ! -f android.keystore ]; then
+            keytool -genkeypair -keystore android.keystore -alias cabin -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PW" -keypass "$PW" -dname "CN=The Cabin"
+            git config user.name github-actions
+            git config user.email github-actions@users.noreply.github.com
+            git add android.keystore
+            git commit -m "Add signing key"
+            git push
+          fi
+      - name: Make the website
+        env:
+          PKG: ${{ steps.v.outputs.pkg }}
+          BASE: ${{ steps.v.outputs.base }}
+        run: |
+          pip install -q pillow
+          export SHA=$(keytool -list -v -keystore android.keystore -alias cabin -storepass "$PW" | awk '/SHA256:/{print $2; exit}')
+          python3 - <<'PY'
+          import json, os, shutil, glob
+          from PIL import Image, ImageDraw
+          os.makedirs('site/.well-known', exist_ok=True)
+          im = Image.new('RGB', (512, 512), '#0b1320')
+          d = ImageDraw.Draw(im)
+          d.polygon([(100,250),(256,130),(412,250)], fill='#dfe8f5')
+          d.rectangle([140,250,372,390], fill='#6b4a2b')
+          d.rectangle([232,300,280,390], fill='#ffb040')
+          found = sorted(f for f in glob.glob('assets/*') if os.path.basename(f).lower().startswith('icon'))
+          if found:
+              im = Image.open(found[0]).convert('RGB').resize((512, 512))
+          im.save('site/icon-512.png')
+          if os.path.isdir('assets'):
+              shutil.copytree('assets', 'site/assets', dirs_exist_ok=True)
+          icon = {"src": os.environ['BASE'] + "icon-512.png", "sizes": "512x512", "type": "image/png"}
+          json.dump({"name": "The Cabin", "short_name": "The Cabin", "start_url": os.environ['BASE'], "scope": os.environ['BASE'],
+              "display": "standalone", "background_color": "#0b1320", "theme_color": "#0b1320",
+              "icons": [dict(icon, purpose="any"), dict(icon, purpose="maskable")]},
+              open('site/manifest.webmanifest', 'w'))
+          json.dump([{"relation": ["delegate_permission/common.handle_all_urls"],
+              "target": {"namespace": "android_app", "package_name": os.environ['PKG'],
+              "sha256_cert_fingerprints": [os.environ['SHA']]}}],
+              open('site/.well-known/assetlinks.json', 'w'))
+          s = open('index.html', encoding='utf-8').read()
+          s = s.replace('<head>', '<head>\n<link rel="manifest" href="manifest.webmanifest">', 1)
+          open('site/index.html', 'w', encoding='utf-8').write(s)
+          PY
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+  apk:
+    needs: site
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+          ref: main
+      - uses: actions/setup-java@v4
         with:
-          node-version: '20'
-
-      - name: Build Official Meta Quest Immersive APK
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Set up Bubblewrap
         run: |
-          set -e
-          sudo apt-get update && sudo apt-get install -y imagemagick expect
-
-          mkdir -p www .well-known
-          convert assets/icon.* -resize 512x512! www/icon-512.png
-
-          cat << 'EOF' > www/manifest.webmanifest
+          npm i -g @meta-quest/bubblewrap-cli@1.24.1
+          ln -sfn "$ANDROID_HOME/cmdline-tools/latest" "$ANDROID_HOME/tools"
+          yes | "$ANDROID_HOME/tools/bin/sdkmanager" --licenses > /dev/null || true
+          mkdir -p ~/.bubblewrap
+          echo "{\"jdkPath\":\"$JAVA_HOME\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
+      - name: Build APK
+        env:
+          HOST: ${{ needs.site.outputs.host }}
+          PKG: ${{ needs.site.outputs.pkg }}
+          BASE: ${{ needs.site.outputs.base }}
+          BUBBLEWRAP_KEYSTORE_PASSWORD: cabin-sideload-key
+          BUBBLEWRAP_KEY_PASSWORD: cabin-sideload-key
+        run: |
+          mkdir twa && cp android.keystore twa/ && cd twa
+          cat > twa-manifest.json <<JSON
           {
-            "name": "The Cabin",
-            "short_name": "The Cabin",
-            "start_url": "/The-Cabin-VR/www/index.html",
-            "scope": "/The-Cabin-VR/www/",
-            "display": "fullscreen",
-            "orientation": "landscape",
-            "theme_color": "#000000",
-            "background_color": "#000000",
-            "icons": [
-              {
-                "src": "icon-512.png",
-                "sizes": "512x512",
-                "type": "image/png",
-                "purpose": "any maskable"
-              }
-            ]
+            "packageId": "$PKG", "host": "$HOST", "name": "The Cabin", "launcherName": "The Cabin",
+            "display": "standalone", "orientation": "landscape",
+            "themeColor": "#0b1320", "navigationColor": "#0b1320", "backgroundColor": "#0b1320",
+            "startUrl": "$BASE", "iconUrl": "https://$HOST${BASE}icon-512.png", "maskableIconUrl": "https://$HOST${BASE}icon-512.png",
+            "webManifestUrl": "https://$HOST${BASE}manifest.webmanifest", "fullScopeUrl": "https://$HOST${BASE}",
+            "signingKey": {"path": "./android.keystore", "alias": "cabin"},
+            "appVersionName": "$GITHUB_RUN_NUMBER", "appVersionCode": $GITHUB_RUN_NUMBER,
+            "splashScreenFadeOutDuration": 300, "enableNotifications": false, "shortcuts": [],
+            "fallbackType": "customtabs", "features": {}, "minSdkVersion": 23,
+            "isMetaQuest": true, "horizonOSAppMode": "2D"
           }
-          EOF
-
-          keytool -genkeypair -v -keystore quest.keystore -alias questkey \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass android -keypass android \
-            -dname "CN=The Cabin, OU=Dev, O=Willenium, L=US, S=US, C=US"
-
-          npm install -g @meta-quest/bubblewrap-cli
-
-          cat << 'EOF' > twa-manifest.json
-          {
-            "packageId": "com.willenium328.thecabin",
-            "host": "willenium328.github.io",
-            "name": "The Cabin",
-            "launcherName": "The Cabin",
-            "display": "fullscreen",
-            "themeColor": "#000000",
-            "navigationColor": "#000000",
-            "navigationColorDark": "#000000",
-            "navigationDividerColor": "#000000",
-            "navigationDividerColorDark": "#000000",
-            "backgroundColor": "#000000",
-            "enableNotifications": false,
-            "startUrl": "/The-Cabin-VR/www/index.html",
-            "iconUrl": "https://github.io",
-            "maskableIconUrl": "https://github.io",
-            "splashScreenFadeOutDuration": 300,
-            "signingKey": {
-              "path": "./quest.keystore",
-              "alias": "questkey"
-            },
-            "appVersionName": "1.0.0",
-            "appVersionCode": 1,
-            "shortcuts": [],
-            "generatorApp": "bubblewrap-cli",
-            "webManifestUrl": "https://github.io",
-            "fallbackType": "customtabs",
-            "features": {},
-            "alphaDependencies": {
-              "enabled": false
-            },
-            "enableSiteSettingsShortcut": false,
-            "isChromeOSOnly": false,
-            "isMetaQuest": true,
-            "horizonOSAppMode": "immersive",
-            "minSdkVersion": 29
-          }
-          EOF
-
+          JSON
           bubblewrap update --skipVersionUpgrade
-          yes | bubblewrap build --skipPwaValidation
-          cp app-release-signed.apk TheCabin-Quest360.apk
-
+          bubblewrap build --skipPwaValidation
       - uses: actions/upload-artifact@v4
         with:
-          name: TheCabin-Quest360-APK
-          path: TheCabin-Quest360.apk
+          name: the-cabin-quest-apk
+          path: twa/app-release-signed.apk
