@@ -2917,7 +2917,14 @@ function pads(){
 }
 A.addEventListener("enter-vr",function(){XR=true;hy0=0;menuWas=null;$("evr").style.display="none"});
 A.addEventListener("exit-vr",function(){XR=false;$("evr").style.display=""});
-$("evr").onclick=function(){A.enterVR()};
+$("evr").onclick=function(){
+  var btn=$("evr");function fail(m){btn.textContent="VR PROBLEM: "+m}
+  if(!navigator.xr)return fail("this window has no VR support");
+  navigator.xr.isSessionSupported("immersive-vr").then(function(ok){
+    if(!ok)return fail("VR not allowed in this window");
+    return A.enterVR();
+  }).catch(function(e){fail(e.message)});
+};
 function vrFrame(){
   var now=performance.now(),hy=0;
   if(XR){CAMO.rotation.reorder("YXZ");hy=CAMO.rotation.y;yaw+=Math.atan2(Math.sin(hy-hy0),Math.cos(hy-hy0));hy0=hy;pitch=clamp(CAMO.rotation.x,-1.3,1.3);pads()}
