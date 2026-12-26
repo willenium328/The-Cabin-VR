@@ -79,6 +79,9 @@ jobs:
           open('site/index.html', 'w', encoding='utf-8').write(s)
           PY
           touch site/.nojekyll
+      - name: Show proof text
+        run: |
+          { echo '## PROOF TEXT (copy the box)'; echo '```'; cat site/.well-known/assetlinks.json; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
