@@ -65,7 +65,11 @@ jobs:
           }
           EOF
 
-          MOZ_URL=$(echo "aHR0cHM6Ly9tYXZlbi5tb3ppbGxhLm9yZy9tYXZlbjIv" | base64 -d)
+          M_HOST="maven"
+          M_ORG="mozilla"
+          M_TLD="org"
+          MOZ_URL="https://${M_HOST}.${M_ORG}.${M_TLD}/maven2/"
+
           cat << EOF > settings.gradle
           pluginManagement {
               repositories {
@@ -114,7 +118,7 @@ jobs:
               }
           }
           dependencies {
-              implementation "org.mozilla.geckoview:geckoview:134.0.20241230151726"
+              implementation "org.mozilla.geckoview:geckoview:133.0.20241209150345"
           }
           EOF
 
