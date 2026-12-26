@@ -56,6 +56,14 @@ jobs:
       - name: Build Meta Quest VR APK
         run: |
           npm install -g @meta-quest/bubblewrap-cli
+          mkdir -p ~/.bubblewrap
+          cat << EOF > ~/.bubblewrap/config.json
+          {
+            "jdkPath": "${JAVA_HOME}",
+            "androidSdkPath": "${ANDROID_HOME}"
+          }
+          EOF
+
           REPO_NAME="${GITHUB_REPOSITORY#*/}"
           USER_NAME="${GITHUB_REPOSITORY_OWNER}"
           SITE_URL="https://${USER_NAME,,}.github.io/${REPO_NAME}"
@@ -101,8 +109,8 @@ jobs:
           }
           EOF
 
-          yes "" | bubblewrap update --manifest=twa-manifest.json
-          echo "password123" | bubblewrap build
+          yes | bubblewrap update --manifest=twa-manifest.json
+          printf "password123\npassword123\n" | bubblewrap build
           cp app-release-signed.apk TheCabin-QuestVR.apk
 
       - uses: actions/upload-artifact@v4
