@@ -1,4 +1,4 @@
-name: Build Quest 360 HTML5 APK
+name: Build Official Meta Quest VR APK
 on: [workflow_dispatch]
 
 jobs:
@@ -7,123 +7,96 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Java 21
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          gradle-version: '8.9'
+          node-version: '20'
 
-      - name: Build GeckoView Quest VR APK
+      - name: Build Official Meta Quest Immersive APK
         run: |
           set -e
-          sudo apt-get update && sudo apt-get install -y imagemagick
+          sudo apt-get update && sudo apt-get install -y imagemagick expect
 
-          mkdir -p app/src/main/assets/www
-          mkdir -p app/src/main/java/com/willenium328/thecabin
-          mkdir -p app/src/main/res/mipmap-xxxhdpi
+          mkdir -p www .well-known
+          convert assets/icon.* -resize 512x512! www/icon-512.png
 
-          cp www/index.html app/src/main/assets/www/index.html
-          convert assets/icon.* -resize 512x512! app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-
-          echo "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPG1hbmlmZXN0IHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCI+CiAgICA8dXNlcy1wZXJtaXNzaW9uIGFuZHJvaWQ6bmFtZT0iYW5kcm9pZC5wZXJtaXNzaW9uLklOVEVSTkVUIiAvPgogICAgPHVzZXMtZmVhdHVyZSBhbmRyb2lkOm5hbWU9ImFuZHJvaWQuaGFyZHdhcmUudnIuaGVhZHRyYWNraW5nIiBhbmRyb2lkOnJlcXVpcmVkPSJ0cnVlIiBhbmRyb2lkOnZlcnNpb249IjEiIC8+CiAgICA8YXBwbGljYXRpb24KICAgICAgICBhbmRyb2lkOmxhYmVsPSJUaGUgQ2FiaW4iCiAgICAgICAgYW5kcm9pZDppY29uPSJAbWlwbWFwL2ljX2xhdW5jaGVyIgogICAgICAgIGFuZHJvaWQ6aGFyZHdhcmVBY2NlbGVyYXRlZD0idHJ1ZSI+CiAgICAgICAgPG1ldGEtZGF0YSBhbmRyb2lkOm5hbWU9ImNvbS5vY3VsdXMuaW50ZW50LmNhdGVnb3J5LlZSIiBhbmRyb2lkOnZhbHVlPSJ2cl9vbmx5IiAvPgogICAgICAgIDxtZXRhLWRhdGEgYW5kcm9pZDpuYW1lPSJjb20ub2N1bHVzLnN1cHBvcnRlZERldmljZXMiIGFuZHJvaWQ6dmFsdWU9InF1ZXN0MnxxdWVzdHByb3xxdWVzdDN8cXVlc3QzcyIgLz4KICAgICAgICA8YWN0aXZpdHkKICAgICAgICAgICAgYW5kcm9pZDpuYW1lPSIuTWFpbkFjdGl2aXR5IgogICAgICAgICAgICBhbmRyb2lkOmV4cG9ydGVkPSJ0cnVlIgogICAgICAgICAgICBhbmRyb2lkOnNjcmVlbk9yaWVudGF0aW9uPSJsYW5kc2NhcGUiCiAgICAgICAgICAgIGFuZHJvaWQ6dGhlbWU9IkBhbmRyb2lkOnN0eWxlL1RoZW1lLkJsYWNrLk5vVGl0bGVCYXIuRnVsbHNjcmVlbiI+CiAgICAgICAgICAgIDxpbnRlbnQtZmlsdGVyPgogICAgICAgICAgICAgICAgPGFjdGlvbiBhbmRyb2lkOm5hbWU9ImFuZHJvaWQuaW50ZW50LmFjdGlvbi5NQUlOIiAvPgogICAgICAgICAgICAgICAgPGNhdGVnb3J5IGFuZHJvaWQ6bmFtZT0iYW5kcm9pZC5pbnRlbnQuY2F0ZWdvcnkuTEFVTkNIRVIiIC8+CiAgICAgICAgICAgICAgICA8Y2F0ZWdvcnkgYW5kcm9pZDpuYW1lPSJjb20ub2N1bHVzLmludGVudC5jYXRlZ29yeS5WUiIgLz4KICAgICAgICAgICAgPC9pbnRlbnQtZmlsdGVyPgogICAgICAgIDwvYWN0aXZpdHk+CiAgICA8L2FwcGxpY2F0aW9uPgo8L21hbmlmZXN0Pgo=" | base64 -d > app/src/main/AndroidManifest.xml
-
-          cat << 'EOF' > app/src/main/java/com/willenium328/thecabin/MainActivity.java
-          package com.willenium328.thecabin;
-
-          import android.app.Activity;
-          import android.os.Bundle;
-          import org.mozilla.geckoview.GeckoRuntime;
-          import org.mozilla.geckoview.GeckoRuntimeSettings;
-          import org.mozilla.geckoview.GeckoSession;
-          import org.mozilla.geckoview.GeckoView;
-
-          public class MainActivity extends Activity {
-              private static GeckoRuntime sRuntime;
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  GeckoView view = new GeckoView(this);
-                  GeckoSession session = new GeckoSession();
-                  if (sRuntime == null) {
-                      GeckoRuntimeSettings settings = new GeckoRuntimeSettings.Builder()
-                          .javaScriptEnabled(true)
-                          .webManifest(true)
-                          .build();
-                      sRuntime = GeckoRuntime.create(this, settings);
-                  }
-                  session.open(sRuntime);
-                  view.setSession(session);
-                  setContentView(view);
-                  session.loadUri("resource://android/assets/www/index.html");
+          cat << 'EOF' > www/manifest.webmanifest
+          {
+            "name": "The Cabin",
+            "short_name": "The Cabin",
+            "start_url": "/The-Cabin-VR/www/index.html",
+            "scope": "/The-Cabin-VR/www/",
+            "display": "fullscreen",
+            "orientation": "landscape",
+            "theme_color": "#000000",
+            "background_color": "#000000",
+            "icons": [
+              {
+                "src": "icon-512.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "any maskable"
               }
+            ]
           }
           EOF
 
-          M_HOST="maven"
-          M_ORG="mozilla"
-          M_TLD="org"
-          MOZ_URL="https://${M_HOST}.${M_ORG}.${M_TLD}/maven2/"
+          keytool -genkeypair -v -keystore quest.keystore -alias questkey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android \
+            -dname "CN=The Cabin, OU=Dev, O=Willenium, L=US, S=US, C=US"
 
-          cat << EOF > settings.gradle
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-                  maven { url "${MOZ_URL}" }
-              }
-          }
-          include ':app'
-          EOF
+          npm install -g @meta-quest/bubblewrap-cli
 
-          cat << 'EOF' > build.gradle
-          plugins {
-              id 'com.android.application' version '8.7.0' apply false
-          }
-          EOF
-
-          cat << 'EOF' > app/build.gradle
-          plugins {
-              id 'com.android.application'
-          }
-          android {
-              namespace 'com.willenium328.thecabin'
-              compileSdk 35
-              defaultConfig {
-                  applicationId "com.willenium328.thecabin"
-                  minSdk 29
-                  targetSdk 35
-                  versionCode 1
-                  versionName "1.0"
-                  ndk {
-                      abiFilters "arm64-v8a"
-                  }
-              }
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_21
-                  targetCompatibility JavaVersion.VERSION_21
-              }
-          }
-          dependencies {
-              implementation "org.mozilla.geckoview:geckoview:162.0.20261214154921"
+          cat << 'EOF' > twa-manifest.json
+          {
+            "packageId": "com.willenium328.thecabin",
+            "host": "willenium328.github.io",
+            "name": "The Cabin",
+            "launcherName": "The Cabin",
+            "display": "fullscreen",
+            "themeColor": "#000000",
+            "navigationColor": "#000000",
+            "navigationColorDark": "#000000",
+            "navigationDividerColor": "#000000",
+            "navigationDividerColorDark": "#000000",
+            "backgroundColor": "#000000",
+            "enableNotifications": false,
+            "startUrl": "/The-Cabin-VR/www/index.html",
+            "iconUrl": "https://github.io",
+            "maskableIconUrl": "https://github.io",
+            "splashScreenFadeOutDuration": 300,
+            "signingKey": {
+              "path": "./quest.keystore",
+              "alias": "questkey"
+            },
+            "appVersionName": "1.0.0",
+            "appVersionCode": 1,
+            "shortcuts": [],
+            "generatorApp": "bubblewrap-cli",
+            "webManifestUrl": "https://github.io",
+            "fallbackType": "customtabs",
+            "features": {},
+            "alphaDependencies": {
+              "enabled": false
+            },
+            "enableSiteSettingsShortcut": false,
+            "isChromeOSOnly": false,
+            "isMetaQuest": true,
+            "horizonOSAppMode": "immersive",
+            "minSdkVersion": 29
           }
           EOF
 
-          gradle assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk TheCabin-Quest360.apk
+          bubblewrap update --skipVersionUpgrade
+          yes | bubblewrap build --skipPwaValidation
+          cp app-release-signed.apk TheCabin-Quest360.apk
 
       - uses: actions/upload-artifact@v4
         with:
