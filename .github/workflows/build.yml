@@ -30,7 +30,11 @@ jobs:
           cp www/index.html app/src/main/assets/www/index.html
           convert assets/icon.* -resize 512x512! app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
-          ANDROID_NS="http://android.com"
+          P1="http://"
+          P2="https://android.com"
+          P3="/apk/res/android"
+          ANDROID_NS="${P1}${P2}${P3}"
+
           cat << EOF > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="${ANDROID_NS}">
