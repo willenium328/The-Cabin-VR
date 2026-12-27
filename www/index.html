@@ -331,7 +331,7 @@ var T=THREE,$=function(i){return document.getElementById(i)},i,j,k;
 var A=$("vr"),R=A.renderer;
 var AN=Math.min(8,R.capabilities.getMaxAnisotropy());
 var S=A.object3D;S.fog=new T.FogExp2(0x0b1320,.06);
-var C=new T.PerspectiveCamera(70,1,.09,80);C.rotation.order="YXZ";S.add(C);C.add($("rig").object3D);var VM=new T.Group();VM.add(VM);var XR=false,hy0=0,CAMO=$("cam").object3D;
+var C=new T.PerspectiveCamera(70,1,.09,80);C.rotation.order="YXZ";S.add(C);C.add($("rig").object3D);var VM=new T.Group();C.add(VM);var XR=false,hy0=0,CAMO=$("cam").object3D;
 function rnd(n){return Math.random()*n|0}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
 function lerpA(a,b,f){return a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*f}
@@ -883,7 +883,7 @@ function los(a){
   }
   return true;
 }
-function aimS(a,ar){tmpV.copy(a).sub(C.position);var d=tmpV.dot(fwd);if(d<.15)return 9;var pp=tmpV.addScaledVector(fwd,-d).length();return pp<ar&&los(a)?pp/ar:9}
+function aimS(a,ar){if(XR)return handS(a,ar);tmpV.copy(a).sub(C.position);var d=tmpV.dot(fwd);if(d<.15)return 9;var pp=tmpV.addScaledVector(fwd,-d).length();return pp<ar&&los(a)?pp/ar:9}
 /* ---------- a little blob of cement on the roadside: eat it (don't) ---------- */
 var CEMP=V3(5,0,RDZ-3.5),CEMA=V3(5,.11,RDZ-3.5),eatS=null;
 var tCem=tx(32,32,function(g,w,h){nz(g,w,h,[150,150,144],46);grime(g,w,h,14)});
@@ -1086,6 +1086,15 @@ var tlEl=document.createElementNS("http://www.w3.org/2000/svg","svg"),tlV=V3(0,0
 tlEl.innerHTML='<path fill="none" stroke="#000" stroke-width="5"/><path fill="none" stroke="#d8b25a" stroke-width="2"/><rect width="8" height="8" fill="#d8b25a" stroke="#000" stroke-width="2"/>';
 document.body.appendChild(tlEl);
 var dhV=V3(0,0,0);
+function handPos(id){return $(id).object3D.localToWorld(new T.Vector3(0,-.05,-.08))}
+function handS(a,ar){
+  var best=9,reach=Math.max(.4,ar*.6);
+  ["hl","hr"].forEach(function(id){
+    var p=handPos(id),d=Math.hypot(p.x-a.x,p.z-a.z),dy=p.y-a.y;
+    if(d<reach&&(Math.abs(dy)<.45||(a.y-gy<.5&&dy>0&&dy<.8))&&d/reach<best&&los(a))best=d/reach;
+  });
+  return best;
+}
 function doorHandle(){ /* world position of the lever on your side of the door; you have to aim at it */
   dhV.set(pos.x,gy+camY,pos.z);cdoor.worldToLocal(dhV);
   var side=dhV.z<0?-1:1;return cdoor.localToWorld(dhV.set(1.08,1.04,side*.17));
@@ -1954,7 +1963,7 @@ function myPeer(){var r=ranked(),i;for(i=0;i<r.length;i++)if(r[i].isMe)return r[
 function spawnSB(x,y,z,vx,vy,vz,mine){var m=new T.Mesh(sbGeo,sbMat);m.position.set(x,y,z);S.add(m);SBL.push({m:m,vx:vx,vy:vy,vz:vz,l:4,mine:mine,dead:false})}
 function throwSnow(sw){
   if(held()!=="snow"||thrT>0||locked||ended||dying||edgeS||!playing||fading||holding)return;
-  var d=new T.Vector3(),rx,rz,l,x,y,z,vx,vy,vz;(XR?R.xr.getCamera(C):C).getWorldDirection(d);
+  var d=new T.Vector3(),rx,rz,l,x,y,z,vx,vy,vz;(XR?A.camera:C).getWorldDirection(d);
   l=Math.hypot(d.x,d.z)||1;rx=-d.z/l;rz=d.x/l;
   x=C.position.x+d.x*.5+rx*.2;y=C.position.y+d.y*.5-.12;z=C.position.z+d.z*.5+rz*.2;
   if(sw){d=sw.d;x=sw.p.x;y=sw.p.y;z=sw.p.z}
@@ -2745,7 +2754,7 @@ function loop(now){
   if(step===13&&inside)finale();
   /* interaction target */
   var tg=null,best=9,c0,live=playing&&!fading&&!locked&&!ended;
-  (XR?R.xr.getCamera(C):C).getWorldDirection(fwd);catA.set(cat.position.x,cat.position.y+.22,cat.position.z);
+  (XR?A.camera:C).getWorldDirection(fwd);catA.set(cat.position.x,cat.position.y+.22,cat.position.z);
   if(live){
     var nLoose=0;for(i=0;i<logs.length;i++)if(!logs[i].picked)nLoose++;
     if(carry<3&&!holding)for(i=0;i<logs.length;i++){var lg=logs[i];if(!lg.picked&&hd(lg.p)<2.4){c0=aimS(lg.p,.55);if(c0<best){best=c0;tg={id:"log",l:"Pick up log",lg:lg}}}}
@@ -2887,10 +2896,10 @@ function drawUI(){
     MENU.hit=[];size(MENU,W,bh+K);MENU.x=MENU.y=0;if(K){g.fillStyle="#0b0d14";g.fillRect(0,bh,W,K)}paint(MENU,ov);
     if(K)["1234567890","QWERTYUIOP","ASDFGHJKL","ZXCVBNM⌫✓"].forEach(function(row,i){var kw=W/10;row.split("").forEach(function(ch,n){var x=n*kw,y=bh+i*50;g.strokeStyle="#d8b25a";g.strokeRect(x+2,y+2,kw-4,46);g.fillStyle="#fff";g.font="22px monospace";g.textBaseline="middle";g.fillText(ch,x+kw/2-7,y+25);MENU.hit.push({k:ch,x:x,y:y,w:kw,h:50})})});
     var s=Math.min(2.4/W,1.7/(bh+K));MENU.m.scale.set(W*s,(bh+K)*s,1);MENU.m.material.map.needsUpdate=true;
-    if(menuWas!==ov){menuWas=ov;var a=XR?CAMO.rotation.y:0,o=MENU.el.object3D;o.position.set(-Math.sin(a)*1.6,0,-Math.cos(a)*1.6);o.rotation.set(0,a,0)}
+    if(menuWas!==ov){menuWas=ov;var a=XR?vrHead.rotation.y:0,o=MENU.el.object3D;o.position.set(-Math.sin(a)*1.6,0,-Math.cos(a)*1.6);o.rotation.set(0,a,0)}
   }
   size(HUD,innerWidth,innerHeight);HUD.x=HUD.y=0;HUD.hit=[];HUD.m.visible=true;
-  (ov?["achToast"]:["bars","obj","mpinfo","cap","item","nav","fuel","beans","rog","act","act2","q","trapui","mash","chpull","edgeTxt","achToast"]).forEach(function(id){var e=$(id);if(e&&vis(e))paint(HUD,e)});
+  (ov?["achToast"]:["obj","mpinfo","cap","item","nav","fuel","beans","rog","act","act2","q","trapui","mash","chpull","edgeTxt","achToast"]).forEach(function(id){var e=$(id);if(e&&vis(e))paint(HUD,e)});
   HUD.m.material.map.needsUpdate=true;HUD.m.scale.set(1.9,1.9*innerHeight/innerWidth,1);
 }
 function press(e){e.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,pointerId:1}));e.dispatchEvent(new PointerEvent("pointerup",{bubbles:true,pointerId:1}))}
@@ -2901,7 +2910,7 @@ function trigger(h){
     if(t.k){if(t.k==="✓")kbFor=null;else{kbFor.value=t.k==="⌫"?kbFor.value.slice(0,-1):(kbFor.value+t.k).slice(0,kbFor.maxLength>0?kbFor.maxLength:16);kbFor.dispatchEvent(new Event("input",{bubbles:true}));kbFor.dispatchEvent(new Event("change",{bubbles:true}))}}
     else if(t.e.tagName==="INPUT")kbFor=t.e;else{press(t.e);t.e.click()}
     uiT=0;return}
-  if(Q&&Q.mash)mashTap();else if(Q&&Q.state==="p")qres(true);else if(vis($("mash")))press($("mashbtn"));else if(curT&&!locked&&["hop","camp","fireplace"].indexOf(curT.id)<0)useT(curT);
+  if(Q&&Q.mash)mashTap();else if(Q&&Q.state==="p")qres(true);else if(vis($("mash")))press($("mashbtn"));else if(curT&&!locked&&["hop","camp","fireplace","door"].indexOf(curT.id)<0)useT(curT);
 }
 ["hl","hr"].forEach(function(id){$(id).addEventListener("triggerdown",function(){trigger($(id))})});
 var was={},slot=0,trigDown={},bothWas=false;
@@ -2946,15 +2955,27 @@ $("evr").onclick=function(){
     return A.enterVR();
   }).catch(function(e){fail(e.message)});
 };
+var vrHead=new T.Object3D(),vrM=new T.Matrix4();$("rig").object3D.add(vrHead);
+function readHead(){
+  var cam=A.camera;CAMO.updateMatrix();cam.updateMatrix();
+  vrM.copy(CAMO.matrix);if(cam!==CAMO)vrM.multiply(cam.matrix);
+  vrM.decompose(vrHead.position,vrHead.quaternion,vrHead.scale);
+}
+/* in game, show only my hands and items: no laser lines, balls or controller models */
+function tidyHands(){
+  var clean=XR&&playing&&!ended,keep=v_vrH.concat([v_wrist,invArm,heldLog,snH,canH,toolG]);
+  ["hl","hr"].forEach(function(id){$(id).object3D.children.forEach(function(o){
+    if(keep.indexOf(o)<0)o.visible=!clean})});
+}
 function vrFrame(){
   var now=performance.now(),hy=0;
-  if(XR){CAMO.rotation.reorder("YXZ");hy=CAMO.rotation.y;yaw+=Math.atan2(Math.sin(hy-hy0),Math.cos(hy-hy0));hy0=hy;pitch=clamp(CAMO.rotation.x,-1.3,1.3);pads()}
+  if(XR){readHead();vrHead.rotation.reorder("YXZ");hy=vrHead.rotation.y;yaw+=Math.atan2(Math.sin(hy-hy0),Math.cos(hy-hy0));hy0=hy;pitch=clamp(vrHead.rotation.x,-1.3,1.3);pads()}
   loop(now);
   if(XR){if(playing||ended)C.rotation.set(0,yaw-hy,0);else{C.rotation.reorder("YXZ");C.rotation.set(0,C.rotation.y,0)}}
-  vrBody(now);vrMotion(now);
-  VM.position.copy(CAMO.position);VM.quaternion.copy(CAMO.quaternion);
-  black.position.copy(CAMO.position);var f=$("fade");black.material.opacity=XR&&f&&vis(f)?+getComputedStyle(f).opacity:0;
-  var o=HUD.el.object3D;o.quaternion.copy(CAMO.quaternion);o.position.set(0,0,-1.5).applyQuaternion(o.quaternion).add(CAMO.position);
+  vrBody(now);vrMotion(now);vrDoor();tidyHands();
+  VM.position.copy(vrHead.position);VM.quaternion.copy(vrHead.quaternion);
+  black.position.copy(vrHead.position);var f=$("fade");black.material.opacity=XR&&f&&vis(f)?+getComputedStyle(f).opacity:0;
+  var o=HUD.el.object3D;o.quaternion.copy(vrHead.quaternion);o.position.set(0,0,-1.5).applyQuaternion(o.quaternion).add(vrHead.position);
   if(now>uiT){uiT=now+120;if(XR)drawUI();else MENU.m.visible=HUD.m.visible=false}
   var it=XR&&(aimed($("hr"))||aimed($("hl")));dot.visible=!!it;if(it)dot.position.copy(it.point);
 }
@@ -2972,7 +2993,7 @@ function vrBody(now){
   if(!XR)return;
   watG.visible=false;
   if(AV.visible){
-    C.updateMatrixWorld(true);CAMO.getWorldPosition(v_hw);
+    C.updateMatrixWorld(true);vrHead.getWorldPosition(v_hw);
     bodyYaw=yaw;AV.position.x=v_hw.x+Math.sin(yaw)*.3;AV.position.z=v_hw.z+Math.cos(yaw)*.3;AV.rotation.y=yaw+Math.PI;
     if(avA[0])avA[0].visible=false;if(avA[1])avA[1].visible=false;
   }else{if(avA[0])avA[0].visible=true;if(avA[1])avA[1].visible=true}
@@ -3011,7 +3032,7 @@ function vrMotion(now){
   if(!XR||!playing||ended){swPrev=null;return}
   var dt=Math.min(.1,(now-swT)/1000);swT=now;
   C.updateMatrixWorld(true);
-  var hp=$("hr").object3D.getWorldPosition(new T.Vector3()),rel=hp.clone().sub(C.position),f=R.xr.getCamera(C).getWorldDirection(new T.Vector3());
+  var hp=$("hr").object3D.getWorldPosition(new T.Vector3()),rel=hp.clone().sub(C.position),f=A.camera.getWorldDirection(new T.Vector3());
   if(Math.abs(C.rotation.y-swYaw)>.2)swPrev=null; /* snap turn is not a throw */
   swYaw=C.rotation.y;
   if(swPrev&&dt>0&&held()==="snow"&&!locked){
@@ -3024,6 +3045,28 @@ function vrMotion(now){
   if(carry>0)[["camp",CAMPA],["fireplace",FIREA]].forEach(function(a){if(Math.hypot(lp.x-a[1].x,lp.z-a[1].z)<.55&&Math.abs(lp.y-a[1].y)<.8)near=a[0]});
   if(near&&!fireOn&&!locked){var t=TG.filter(function(q){return q.id===near&&q.w()})[0];if(t)useT(t)}
   fireOn=!!near;
+}
+/* grab the door knob with a hand, hold trigger and pull or push */
+var grab=null;
+function vrDoor(){
+  if(!XR||!playing||ended||locked){grab=null;return}
+  C.updateMatrixWorld(true);
+  function swingOf(id){var p=cdoor.parent.worldToLocal(handPos(id)).sub(cdoor.position);return Math.atan2(-p.z,p.x)}
+  if(!grab){
+    var knob=doorHandle().clone();
+    [["hl","left"],["hr","right"]].forEach(function(h){
+      if(!grab&&trigDown[h[1]]&&handPos(h[0]).distanceTo(knob)<.3)grab={id:h[0],side:h[1],a0:swingOf(h[0]),d0:doorAng};
+    });
+    if(grab)tone(300,240,.06,.05,"square");
+    return;
+  }
+  if(!trigDown[grab.side]){doorAng=doorOpen?1.45*doorDir:0;grab=null;return}
+  var turn=swingOf(grab.id)-grab.a0;
+  doorAng=clamp(grab.d0+Math.atan2(Math.sin(turn),Math.cos(turn)),-1.45,1.45);
+  cdoor.rotation.y=doorAng;
+  var open=Math.abs(doorAng)>.6;
+  if(open)doorDir=doorAng>0?1:-1;
+  if(open!==doorOpen){setDoorState(open);mpSend({t:"door",o:open?1:0})}
 }
 AFRAME.registerComponent("cabin-loop",{tick:function(){try{vrFrame()}catch(e){ /* show the error instead of freezing on the loading screen */
   try{var c=$("cap");c.textContent="GAME ERROR: "+e.message;c.style.opacity=1;if(XR&&performance.now()>uiT){uiT=performance.now()+300;drawUI()}}catch(x){}}}});A.setAttribute("cabin-loop","");
