@@ -2910,10 +2910,10 @@ function trigger(h){
     if(t.k){if(t.k==="✓")kbFor=null;else{kbFor.value=t.k==="⌫"?kbFor.value.slice(0,-1):(kbFor.value+t.k).slice(0,kbFor.maxLength>0?kbFor.maxLength:16);kbFor.dispatchEvent(new Event("input",{bubbles:true}));kbFor.dispatchEvent(new Event("change",{bubbles:true}))}}
     else if(t.e.tagName==="INPUT")kbFor=t.e;else{press(t.e);t.e.click()}
     uiT=0;return}
-  if(Q&&Q.mash)mashTap();else if(Q&&Q.state==="p")qres(true);else if(vis($("mash")))press($("mashbtn"));else if(curT&&!locked&&["hop","camp","fireplace","door"].indexOf(curT.id)<0)useT(curT);
+  if(Q&&Q.mash)mashTap();else if(Q&&Q.state==="p")qres(true);else if(vis($("mash")))press($("mashbtn"));else if(curT&&!locked&&["hop","camp","fireplace","door","chop","cat"].indexOf(curT.id)<0&&!holding)useT(curT);
 }
 ["hl","hr"].forEach(function(id){$(id).addEventListener("triggerdown",function(){trigger($(id))})});
-var was={},slot=0,trigDown={},bothWas=false;
+var was={},slot=0,trigDown={},gripDown={},bothWas=false;
 function handHop(){
   if(!playing||ended||locked||hopS||swim)return;
   C.updateMatrixWorld(true);
@@ -2938,9 +2938,10 @@ function pads(){
       if(b(4)){var w=$("watchb");if(w)press(w)}
       if(b(5)){var sl=document.querySelectorAll("#slots>*");if(sl.length)press(sl[slot++%sl.length])}
     }else{if(hit("turn",Math.abs(ax)>.7))yaw-=Math.sign(ax)*Math.PI/6;if(hit("up",ay<-.7)&&vis($("chpull")))chPull();
-      if(b(4))startJump();if(b(5)&&held()==="beans")press($("throwb"));
+      if(b(4))startJump();
     }
-    if(b(1)&&curT&&curT.alt&&!locked)useT(curT.alt);
+    var g1=b(1);if(g1&&curT&&curT.alt&&curT.alt.id!=="pickup"&&!locked)useT(curT.alt);
+    gripDown[h]=!!(p.buttons[1]&&p.buttons[1].pressed);
     trigDown[h]=!!(p.buttons[0]&&p.buttons[0].pressed);
   });
   var both=!!(trigDown.left&&trigDown.right);if(both&&!bothWas)handHop();bothWas=both;
@@ -2972,7 +2973,7 @@ function vrFrame(){
   if(XR){readHead();vrHead.rotation.reorder("YXZ");hy=vrHead.rotation.y;yaw+=Math.atan2(Math.sin(hy-hy0),Math.cos(hy-hy0));hy0=hy;pitch=clamp(vrHead.rotation.x,-1.3,1.3);pads()}
   loop(now);
   if(XR){if(playing||ended)C.rotation.set(0,yaw-hy,0);else{C.rotation.reorder("YXZ");C.rotation.set(0,C.rotation.y,0)}}
-  vrBody(now);vrMotion(now);vrDoor();vrRemote();tidyHands();
+  vrBody(now);vrMotion(now);vrDoor();vrEatChop(now);vrCat(now);vrRemote();tidyHands();
   VM.position.copy(vrHead.position);VM.quaternion.copy(vrHead.quaternion);
   black.position.copy(vrHead.position);var f=$("fade");black.material.opacity=XR&&f&&vis(f)?+getComputedStyle(f).opacity:0;
   var o=HUD.el.object3D;o.quaternion.copy(vrHead.quaternion);o.position.set(0,0,-1.5).applyQuaternion(o.quaternion).add(vrHead.position);
@@ -2981,12 +2982,12 @@ function vrFrame(){
 }
 /* arms that follow the controllers, stats watch on the right arm */
 var v_vrH=["hl","hr"].map(function(id,i){var h=mkHand();h.rotation.x=-.67;h.scale.set(i?-.8:.8,.8,.7);h.visible=false;$(id).object3D.add(h);return h});
-var v_wTex=new T.CanvasTexture(wg.canvas);v_wTex.minFilter=T.LinearFilter;
+var v_wTex=new T.CanvasTexture(wg.canvas);v_wTex.minFilter=T.LinearFilter;v_wTex.magFilter=T.NearestFilter;
 var v_wrist=new T.Group();v_wrist.rotation.x=-.67;v_wrist.visible=false;$("hr").object3D.add(v_wrist);
-var v_face=new T.Mesh(new T.PlaneGeometry(.18,.06),new T.MeshBasicMaterial({map:v_wTex,fog:false,side:T.DoubleSide}));v_face.rotation.set(-Math.PI/2,-Math.PI/2,0,"YXZ");v_face.position.set(0,.075,.17);v_wrist.add(v_face);
+var v_face=new T.Mesh(new T.PlaneGeometry(.18,.06),new T.MeshBasicMaterial({map:v_wTex,transparent:true,alphaTest:.5,depthWrite:false,fog:false,side:T.DoubleSide}));v_face.rotation.set(-Math.PI/2,-Math.PI/2,0,"YXZ");v_face.position.set(0,.075,.17);v_wrist.add(v_face);
 var v_wT=0,v_hw=new T.Vector3();
 function vrBody(now){
-  var inGame=XR&&playing&&!ended,busy=holding||!!ca||!!hopS;
+  var inGame=XR&&playing&&!ended,busy=!!ca||!!hopS;
   vrItems(inGame);
   v_vrH.forEach(function(h){h.visible=inGame&&!busy});v_wrist.visible=inGame;
   ["hl","hr"].forEach(function(id){var m=$(id).getObject3D("mesh");if(m)m.visible=!inGame});
@@ -3001,9 +3002,9 @@ function vrBody(now){
 }
 /* left-arm inventory (touch with right hand); logs in left hand, items in right */
 var invC=document.createElement("canvas");invC.width=192;invC.height=64;
-var invT=new T.CanvasTexture(invC);invT.minFilter=T.LinearFilter;
+var invT=new T.CanvasTexture(invC);invT.minFilter=T.LinearFilter;invT.magFilter=T.NearestFilter;
 var invArm=new T.Group();invArm.rotation.x=-.67;invArm.visible=false;$("hl").object3D.add(invArm);
-var invF=new T.Mesh(new T.PlaneGeometry(.21,.07),new T.MeshBasicMaterial({map:invT,transparent:true,fog:false,side:T.DoubleSide}));invF.rotation.set(-Math.PI/2,Math.PI/2,0,"YXZ");invF.position.set(0,.075,.16);invArm.add(invF);
+var invF=new T.Mesh(new T.PlaneGeometry(.21,.07),new T.MeshBasicMaterial({map:invT,transparent:true,alphaTest:.5,depthWrite:false,fog:false,side:T.DoubleSide}));invF.rotation.set(-Math.PI/2,Math.PI/2,0,"YXZ");invF.position.set(0,.075,.16);invArm.add(invF);
 var touching=-1;
 function drawInv(){
   var g=invC.getContext("2d");g.clearRect(0,0,192,64);
@@ -3093,6 +3094,60 @@ function vrRemote(){
     });
   });
   for(var k in remH)if(!on[k]){remH[k].forEach(function(h){S.remove(h)});delete remH[k]}
+}
+/* eat beans by holding the can to your face; fell trees with 5 real axe hits */
+var face2=0,bites=0,axeOn=false,axeLast=null,axeAt=0;
+function vrEatChop(now){
+  var live=XR&&playing&&!ended&&!locked&&!Q&&!holding;
+  if(live&&held()==="beans"){
+    var mouth=vrHead.getWorldPosition(new T.Vector3());mouth.y-=.08;
+    if(canH.getWorldPosition(new T.Vector3()).distanceTo(mouth)<.25){
+      if(!face2){face2=now;bites=0}
+      if(now-face2>bites*600){bites++;noise(.14,650,.18);tone(190,110,.09,.08,"sine")}
+      if(now-face2>=2000){face2=0;hunger=Math.min(100,hunger+30);takeHeld();bars();inv();say("Cold beans. Still good.",2000)}
+    }else face2=0;
+  }else face2=0;
+  var tree=null;
+  if(live&&!held()&&(mode===1||(step>=3&&step<14))&&nLoose<6)for(var i=0;i<TRE.length;i++){var t=TRE[i];if(t.alive&&Math.hypot(t.x-pos.x,t.z-pos.z)<t.w*.5+1.6){tree=t;break}}
+  if(!tree){if(axeOn&&!Q){toolG.visible=false}axeOn=false;axeLast=null;return}
+  if(!axeOn||!toolG.visible){setTool("chop");axeOn=true}
+  C.updateMatrixWorld(true);
+  var head=toolG.localToWorld(new T.Vector3(0,.62,0)),rel=head.clone().sub(C.position),dt=axeLast?(now-axeLast.t)/1000:0;
+  var speed=dt>0?rel.distanceTo(axeLast.p)/dt:0;axeLast={p:rel,t:now};
+  if(speed>1.2&&now-axeAt>500&&Math.hypot(head.x-tree.x,head.z-tree.z)<tree.w*.5+.25&&head.y>tree.y0+.1&&head.y<tree.y0+2.4){
+    axeAt=now;tree.vrHits=(tree.vrHits||0)+1;swN++;tone(120,50,.18,.35,"sine");
+    var at=V3(head.x,head.y,head.z);chips(0xb08a58,at);mpSend({t:"fx",k:"chop",x:+at.x.toFixed(2),y:+at.y.toFixed(2),z:+at.z.toFixed(2)});
+    if(tree.vrHits<5)say("Chop "+tree.vrHits+" of 5",900);
+    else{tree.vrHits=0;fellTree(tree);addCoins(4);toolG.visible=false;axeOn=false;
+      if(step===3){say("Timber! Pick the logs up off the ground.",3400);setStep(4)}else say("Another tree down.",2000)}
+  }
+}
+/* rub Roger to pet him; hold grip on him to carry him, let go and he is back in bed */
+var carried=null,gripWas={},rubLast={},rub=0,strokes=0,petRest=0;
+function vrCat(now){
+  VM.visible=!(XR&&holding);
+  if(carried&&(!XR||!holding||!playing||ended)){carried=null}
+  if(!XR||!playing||ended)return;
+  C.updateMatrixWorld(true);
+  var free=!locked&&!Q&&!rogRemote&&(mode===1||(step>=2&&step<14));
+  [["hl","left"],["hr","right"]].forEach(function(h){
+    var id=h[0],side=h[1],p=handPos(id),grip=!!gripDown[side],dy=p.y-cat.position.y-.22;
+    var on=Math.hypot(p.x-cat.position.x,p.z-cat.position.z)<.35&&dy>-.3&&dy<.5;
+    if(grip&&!gripWas[side]&&on&&free&&!holding){holding=true;carried=id;tone(350,520,.18,.05,"triangle")}
+    gripWas[side]=grip;
+    if(carried===id){
+      if(grip){cat.position.set(p.x,p.y-.22,p.z);cat.rotation.y=yaw+Math.PI}
+      else{carried=null;holding=false;cat.position.set(3.1,.12+H,-2.35);cat.rotation.y=0;addHappy(5);hearts3(3);mpSend({t:"rput"})}
+    }
+    var rel=p.clone().sub(C.position),move=rubLast[id]?rel.distanceTo(rubLast[id]):0;rubLast[id]=rel;
+    if(on&&free&&!holding&&!grip&&now>petRest&&move<.1){
+      rub+=move;
+      if(rub>.3){rub=0;strokes++;bond++;addHappy(8);inv();hearts3(3);tone(300,210,.25,.04,"sine");
+        if(strokes>=(step===2?5:4)){strokes=0;petRest=now+3000;addCoins(4);kittyPet();
+          if(step===2){say("He’s shaking less. So am I.",3000);say("The fire’s dead and it’s freezing. We need wood. Chop down a tree.",3600);setStep(3)}else say("Roger purrs against my hand.",2400)}
+      }
+    }
+  });
 }
 AFRAME.registerComponent("cabin-loop",{tick:function(){try{vrFrame()}catch(e){ /* show the error instead of freezing on the loading screen */
   try{var c=$("cap");c.textContent="GAME ERROR: "+e.message;c.style.opacity=1;if(XR&&performance.now()>uiT){uiT=performance.now()+300;drawUI()}}catch(x){}}}});A.setAttribute("cabin-loop","");
