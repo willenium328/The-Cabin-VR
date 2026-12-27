@@ -1489,7 +1489,7 @@ $("goS").onclick=function(){$("mNorm").style.display="none";$("mConf").style.dis
 $("goYes").onclick=function(){startGame(0)};
 $("goNo").onclick=function(){$("mConf").style.display="none";$("mNorm").style.display=""};$("goV").onclick=function(){startGame(1)};
 /* ---------- multiplayer: PeerJS 1.5.4 WebRTC, 4-letter lobby code, max 4 players ---------- */
-var nr=null,curPeer=null,mp=false,mpCode="",mpLive=false,mpT=0,myCi=0,remotes={},mpSnapDone=false,mpInfoT=0,MAXP=4,MPCOL=[0x3d4638,0x7a2f2f,0x2f4f7a,0x6b5a2a],PKEYS=["x","y","z","a","cy","p","live","lie","hd","sn","av","ac","sw","st","cr","ck"],rsT=0,rogRemote=null,LANE=[-.5,.5,-.25,.25];
+var nr=null,curPeer=null,mp=false,mpCode="",mpLive=false,mpT=0,myCi=0,remotes={},mpSnapDone=false,mpInfoT=0,MAXP=4,MPCOL=[0x3d4638,0x7a2f2f,0x2f4f7a,0x6b5a2a],PKEYS=["vr","h0","h1","h2","h3","h4","h5","h6","h7","h8","h9","h10","h11","x","y","z","a","cy","p","live","lie","hd","sn","av","ac","sw","st","cr","ck"],rsT=0,rogRemote=null,LANE=[-.5,.5,-.25,.25];
 function PeerC(){return window.Peer||(window.peerjs&&window.peerjs.Peer)}
 $("goM").classList.toggle("dis",!PeerC());
 $("goMp").textContent=PeerC()?"Host or join with a code.":"Not available here.";
@@ -2729,7 +2729,7 @@ function loop(now){
   var shv=warmth<25?(25-warmth)/25*.012:0;bA+=((sprint&&!swim?.11:.055)*mag-bA)*Math.min(1,dt*8); /* head bob eases in and out */
   C.position.set(pos.x+jx+Math.cos(yaw)*Math.cos(bobT/2)*bA*.7,gy+camY+Math.sin(bobT)*bA,pos.z+jz-Math.sin(yaw)*Math.cos(bobT/2)*bA*.7);C.rotation.set(pitch-kick*.07+pOff+Math.sin(now/37)*shv+Math.sin(bobT)*bA*(sprint?.12:.05),yaw+Math.cos(now/41)*shv,camR+Math.cos(bobT/2)*bA*(sprint?.22:.12));
   if(mp&&nr&&mpLive){
-    mpT+=dt;if(mpT>=.1){mpT=0;nr.presence({x:+pos.x.toFixed(2),y:+gy.toFixed(2),z:+pos.z.toFixed(2),a:+yaw.toFixed(2),cy:+(edgeS?1.6:camY).toFixed(2),p:(slp||snug)?1:0,lie:+lieAmt().toFixed(3),av:avPack(AVC),nm:myName(),cn:myCat,ck:myCatK,hd:(holding||(ca&&ca.type==="pick"))?1:0,sn:snug?1:0,ac:hopS?7:eatS?6:(Q?({chop:1,dig:2,pry:3,pet:4}[Q.kind]||0):(resc?5:0)),sw:swN%100000,st:dying?2:(tpS?(tpS.phase==="stuck"?1:2):0),cr:+camR.toFixed(3),live:1}).catch(function(){});rsT+=.1;if(rsT>=2){rsT=0;if(isHost())mpSend({t:"rs",h:+happy.toFixed(1)})}}
+    mpT+=dt;if(mpT>=.1){mpT=0;nr.presence(Object.assign(vrPose(),{x:+pos.x.toFixed(2),y:+gy.toFixed(2),z:+pos.z.toFixed(2),a:+yaw.toFixed(2),cy:+(edgeS?1.6:camY).toFixed(2),p:(slp||snug)?1:0,lie:+lieAmt().toFixed(3),av:avPack(AVC),nm:myName(),cn:myCat,ck:myCatK,hd:(holding||(ca&&ca.type==="pick"))?1:0,sn:snug?1:0,ac:hopS?7:eatS?6:(Q?({chop:1,dig:2,pry:3,pet:4}[Q.kind]||0):(resc?5:0)),sw:swN%100000,st:dying?2:(tpS?(tpS.phase==="stuck"?1:2):0),cr:+camR.toFixed(3),live:1})).catch(function(){});rsT+=.1;if(rsT>=2){rsT=0;if(isHost())mpSend({t:"rs",h:+happy.toFixed(1)})}}
     updRemotes(dt);mpInfoT-=dt;if(mpInfoT<=0){mpInfoT=1;$("mpinfo").textContent="LOBBY "+mpCode+"  ·  P"+(myCi+1)+"  ·  "+ranked().length+"/4"}
   }
   var bodyOn=playing&&!slp&&!snug&&!tpS&&!swim;AV.visible=bodyOn;
@@ -2972,7 +2972,7 @@ function vrFrame(){
   if(XR){readHead();vrHead.rotation.reorder("YXZ");hy=vrHead.rotation.y;yaw+=Math.atan2(Math.sin(hy-hy0),Math.cos(hy-hy0));hy0=hy;pitch=clamp(vrHead.rotation.x,-1.3,1.3);pads()}
   loop(now);
   if(XR){if(playing||ended)C.rotation.set(0,yaw-hy,0);else{C.rotation.reorder("YXZ");C.rotation.set(0,C.rotation.y,0)}}
-  vrBody(now);vrMotion(now);vrDoor();tidyHands();
+  vrBody(now);vrMotion(now);vrDoor();vrRemote();tidyHands();
   VM.position.copy(vrHead.position);VM.quaternion.copy(vrHead.quaternion);
   black.position.copy(vrHead.position);var f=$("fade");black.material.opacity=XR&&f&&vis(f)?+getComputedStyle(f).opacity:0;
   var o=HUD.el.object3D;o.quaternion.copy(vrHead.quaternion);o.position.set(0,0,-1.5).applyQuaternion(o.quaternion).add(vrHead.position);
@@ -3007,7 +3007,7 @@ var invF=new T.Mesh(new T.PlaneGeometry(.21,.07),new T.MeshBasicMaterial({map:in
 var touching=-1;
 function drawInv(){
   var g=invC.getContext("2d");g.clearRect(0,0,192,64);
-  for(var i=0;i<3;i++){g.fillStyle="rgba(10,12,18,.85)";g.fillRect(i*64+2,2,60,60);var d=(slotEls||[])[i];if(d&&ITEMS[i]&&d.firstChild)g.drawImage(d.firstChild,i*64+6,6,52,52);g.lineWidth=4;g.strokeStyle=i===eqI?"#ffd070":"#777";g.strokeRect(i*64+3,3,58,58)}
+  for(var i=0;i<3;i++){var d=(slotEls||[])[i],n=i===eqI?62:44,o=(64-n)/2;if(d&&ITEMS[i]&&d.firstChild)g.drawImage(d.firstChild,i*64+o,o,n,n)}
   invT.needsUpdate=true;
 }
 function put(o,par){if(o&&o.parent!==par)par.add(o)}
@@ -3067,6 +3067,32 @@ function vrDoor(){
   var open=Math.abs(doorAng)>.6;
   if(open)doorDir=doorAng>0?1:-1;
   if(open!==doorOpen){setDoorState(open);mpSend({t:"door",o:open?1:0})}
+}
+function vrPose(){
+  var o={vr:XR?1:0};if(!XR)return o;
+  C.updateMatrixWorld(true);
+  v_vrH.forEach(function(h,i){
+    var p=h.getWorldPosition(new T.Vector3()),e=new T.Euler().setFromQuaternion(h.getWorldQuaternion(new T.Quaternion()));
+    [p.x-pos.x,p.y-gy,p.z-pos.z,e.x,e.y,e.z].forEach(function(v,k){o["h"+(i*6+k)]=+v.toFixed(2)});
+  });
+  return o;
+}
+var remH={};
+function vrRemote(){
+  var on={};
+  if(nr&&mpLive)nr.peers().forEach(function(p){
+    var pr=p.presence,rm=remotes[p.peer];if(p.isMe||!rm||!pr)return;
+    var vr=+pr.vr===1;rm.A[0].visible=rm.A[1].visible=!vr;if(!vr)return;
+    on[p.peer]=1;
+    var hs=remH[p.peer]||(remH[p.peer]=[0,1].map(function(i){var h=mkHand();h.scale.set(i?-.8:.8,.8,.7);S.add(h);return h}));
+    hs.forEach(function(h,i){
+      function v(k){return +pr["h"+(i*6+k)]||0}
+      var to=new T.Vector3(rm.g.position.x+v(0),(+pr.y||0)+v(1),rm.g.position.z+v(2));
+      if(h.position.distanceTo(to)>2)h.position.copy(to);else h.position.lerp(to,.35);
+      h.rotation.set(v(3),v(4),v(5));
+    });
+  });
+  for(var k in remH)if(!on[k]){remH[k].forEach(function(h){S.remove(h)});delete remH[k]}
 }
 AFRAME.registerComponent("cabin-loop",{tick:function(){try{vrFrame()}catch(e){ /* show the error instead of freezing on the loading screen */
   try{var c=$("cap");c.textContent="GAME ERROR: "+e.message;c.style.opacity=1;if(XR&&performance.now()>uiT){uiT=performance.now()+300;drawUI()}}catch(x){}}}});A.setAttribute("cabin-loop","");
