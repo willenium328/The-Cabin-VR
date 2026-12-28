@@ -297,7 +297,7 @@ body.menu #jumpb{display:none!important}
 <a-entity id="rig"><a-camera id="cam" position="0 0 0" look-controls="enabled: false" wasd-controls="enabled: false" fov="70" near="0.05" far="90"></a-camera>
 <a-entity id="hl" laser-controls="hand: left" raycaster="objects: .ui; far: 6; interval: 0"></a-entity>
 <a-entity id="hr" laser-controls="hand: right" raycaster="objects: .ui; far: 6; interval: 0"></a-entity></a-entity></a-scene>
-<button id="evr" style="position:fixed;z-index:99;left:50%;top:8px;transform:translateX(-50%);padding:10px 22px;font:700 18px monospace">ENTER VR</button><div id="look"></div><div class="vig"></div><div class="scan"></div><div class="grain" id="grain"></div><div id="frost"></div><div id="dth"><i class="r"></i><i class="k"></i></div><div id="rotH">⟵ SWIPE TO ROTATE ⟶</div><div id="coins"><span id="cn">0</span></div><div id="ctoast"></div><div id="resc"><span>PRY THE TRAP OPEN</span><i><b id="rescb"></b></i><em>SWIPE DOWN ⇩</em></div>
+<button id="evr" style="position:fixed;z-index:99;left:50%;top:8px;transform:translateX(-50%);padding:10px 22px;font:700 18px monospace">ENTER VR (v2)</button><div id="look"></div><div class="vig"></div><div class="scan"></div><div class="grain" id="grain"></div><div id="frost"></div><div id="dth"><i class="r"></i><i class="k"></i></div><div id="rotH">⟵ SWIPE TO ROTATE ⟶</div><div id="coins"><span id="cn">0</span></div><div id="ctoast"></div><div id="resc"><span>PRY THE TRAP OPEN</span><i><b id="rescb"></b></i><em>SWIPE DOWN ⇩</em></div>
 <div id="hudL">
   <div id="bars"><div class="st" id="st1"><div class="ic"><canvas class="e" width="16" height="16"></canvas><canvas class="f" id="hpc" width="16" height="16"></canvas></div><div class="n" id="hpn">100</div></div><div class="st" id="st2"><div class="ic"><canvas class="e" width="16" height="16"></canvas><canvas class="f" id="hgc" width="16" height="16"></canvas></div><div class="n" id="hgn">100</div></div><div class="st" id="st3"><div class="ic"><canvas class="e" width="16" height="16"></canvas><canvas class="f" id="wmc" width="16" height="16"></canvas></div><div class="n" id="wmn">100</div></div></div>
   <div id="inv"></div>
@@ -3150,7 +3150,7 @@ function vrCat(now){
   });
 }
 AFRAME.registerComponent("cabin-loop",{tick:function(){try{vrFrame()}catch(e){ /* show the error instead of freezing on the loading screen */
-  try{var c=$("cap");c.textContent="GAME ERROR: "+e.message;c.style.opacity=1;if(XR&&performance.now()>uiT){uiT=performance.now()+300;drawUI()}}catch(x){}}}});A.setAttribute("cabin-loop","");
+  try{var c=$("cap");c.textContent="GAME ERROR (v2): "+e.message;c.style.opacity=1;if(XR&&performance.now()>uiT){uiT=performance.now()+300;drawUI()}}catch(x){}}}});A.setAttribute("cabin-loop","");
 inv();bars();
 };
 (function(){var a=document.getElementById("vr");function go(){window.bootGame()}if(a.hasLoaded&&a.renderer)go();else a.addEventListener("loaded",go)})();
