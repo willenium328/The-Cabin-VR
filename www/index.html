@@ -3107,7 +3107,7 @@ function vrEatChop(now){
       if(now-face2>=2000){face2=0;hunger=Math.min(100,hunger+30);takeHeld();bars();inv();say("Cold beans. Still good.",2000)}
     }else face2=0;
   }else face2=0;
-  var tree=null;
+  var tree=null,nLoose=logs.filter(function(l){return !l.picked}).length;
   if(live&&!held()&&(mode===1||(step>=3&&step<14))&&nLoose<6)for(var i=0;i<TRE.length;i++){var t=TRE[i];if(t.alive&&Math.hypot(t.x-pos.x,t.z-pos.z)<t.w*.5+1.6){tree=t;break}}
   if(!tree){if(axeOn&&!Q){toolG.visible=false}axeOn=false;axeLast=null;return}
   if(!axeOn||!toolG.visible){setTool("chop");axeOn=true}
